@@ -2,7 +2,7 @@
 
 An open-source app where a patient answers the PHQ-9 and GAD-7 on a screen, one question at a time, and can also say it in their own words. Built on the [Sully API](https://sully.ai/api). Plain code keeps the score and raises the safety flags. [Sully M1](https://docs.sully.ai/sully-m1.md) reads typed words for signs of danger, suggests which answer they fit, and writes a short note that plain code checks. A clinician edits and signs it.
 
-**Try it:** live demo and video walkthrough coming soon.
+**Try it:** [live demo](https://sullybuild.vercel.app/screening-questionnaires) (one click to log in; made-up patients; capped at about 60 live Sully requests a day, after that the samples replay a recorded run). A video walkthrough is coming soon.
 
 **A score only ever comes from an answer the patient tapped.** These are screening questionnaires. They do not make a diagnosis.
 
@@ -167,6 +167,7 @@ M1 costs $1.50 per million tokens in and $4.60 out. One screening with its note 
 - English and US only: the wording, the word list and the crisis lines. The list knows only a few Spanish words.
 - A pause in the middle of an everyday phrase can open the help screen: "this wait is killing", before the patient types "me". The flag then stays, as every flag does.
 - Words can still be lost when the tab is closed without a connection, or when the browser crashes in the second after typing.
+- If an older version of a typed answer arrives after someone recorded an action, the flag opens again. The recorded action stays in the stored data, but the page no longer shows it.
 - Same patient means same name and date of birth, for one provider. There is no link to a chart.
 - Flags show in FHIR as a Flag resource with text. Check what your record system does with it.
 - It is a sample with JSON files as storage. It is not a medical device and not validated for clinical use.
