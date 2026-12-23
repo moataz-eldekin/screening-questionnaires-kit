@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-The patient screen in a real browser: no typed word may get lost, and the help screen may not go away by itself.
+The patient screen in a real browser: no typed word and no answer to item 9 may get lost, the help screen comes up
+also when nothing can be saved, and it may not go away by itself.
 
   pip install playwright && playwright install chromium
   SULLY_API_KEY= SULLY_ACCOUNT_ID= npm run dev -- -p 3262     # demo mode, in another terminal
@@ -28,6 +29,7 @@ A = ap.parse_args()
 NOTICE = "Your care team will read this. If you need help now, tell a staff member or call 988."
 HELP = "Thank you for telling us"
 NOT_SENT = "Your words may not have been sent"
+NOT_SAVED = "Your answer has not been saved yet"
 ROPE = "I keep a rope in the shed"  # the word list raises it
 KEY = "my neighbor has my spare key"  # the word list does not, and in demo mode M1 gives no reading
 
@@ -94,6 +96,28 @@ class Case:
 
     def nothing_stored(self):
         self.page.wait_for_function("() => Object.keys(sessionStorage).every((k) => k === 'last-address')", timeout=20000)
+
+    def to_nine(self):
+        """On to item 9, the question about self-harm. Questions 2 to 8 are answered without the screen."""
+        for n in range(2, 9):
+            assert self.staff.post(f"{A.base}/api{self.path}", data={"do": "tap", "item": f"phq9-{n}", "value": 0}).ok
+        self.reopen()
+        self.question(9)
+
+    def help_at_once(self):
+        """The help screen is up before any request could time out or be tried again."""
+        self.sees(HELP, timeout=700)
+
+    def nine(self):
+        """What staff have for item 9: the taps that count, and the kinds of the open urgent flags."""
+        s = self.saved()
+        return [a["value"] for a in s["screening"]["answers"] if a["item"] == "phq9-9"], [f["kind"] for f in s["flags"] if f["level"] == "urgent"]
+
+    def wait_nine(self, want, seconds=8):
+        end = time.time() + seconds
+        while time.time() < end and self.nine() != want:
+            self.page.wait_for_timeout(100)
+        assert self.nine() == want, f"staff have {self.nine()}, expected {want}"
 
     def reopen(self):
         self.page.goto(A.base + self.path)
@@ -175,7 +199,8 @@ def back(c):
     c.type(ROPE)
     c.page.click("button:has-text('Back')")
     c.sees(HELP)
-    assert c.texts()[-1] == (ROPE, True) and any(f["level"] == "urgent" for f in c.saved()["flags"])
+    c.wait_texts([(KEY, True), (ROPE, True)])  # the help screen does not wait for the save
+    assert any(f["level"] == "urgent" for f in c.saved()["flags"])
 
 
 def change_while_saving(c):
@@ -246,7 +271,9 @@ def notice_before_tap_reply(c):
     c.rules["tap"] = held(c, 1.2)
     c.type(KEY)
     c.tap("Not at all")
-    run_timers(c, 1.8)
+    end = time.time() + 8
+    while time.time() < end and not c.page.is_visible("text=Question 3 of"):
+        run_timers(c, 0.2)
     c.question(3)
     c.sees(NOTICE)
 
@@ -434,7 +461,7 @@ def failed_draft_then_close(c):
     c.rules["draft"] = lambda route: route.fulfill(status=500, body="{}")
     c.type(ROPE)
     c.sees(NOT_SENT)
-    assert c.page.input_value("#own-words") == ROPE and c.texts() == []
+    assert c.page.is_visible(f"text={HELP}") and c.page.is_visible(f"blockquote:has-text('{ROPE}')") and c.texts() == []
     c.page.unroute("**/api/p/**")
     c.page.close(run_before_unload=True)
     c.wait_texts([(ROPE, False)])
@@ -658,7 +685,238 @@ def leave_page(c):
     c.wait_texts([(text, False)])
 
 
-TESTS = [back, change_while_saving, change_while_reading, tap_before_send, tap_before_reply, notice_before_tap_reply, stop_with_words, continue_with_words, stop_here_with_words, late_calm_false, alarm_after_continue, m1_down, failed_send, lost_reply, abandoned_box, offline_draft, failed_draft_then_close, failed_draft_tries_again, reload_with_words, closed_while_typing, closed_before_tap, closed_not_saved, shared_tablet, shared_tablet_back, shared_tablet_kept_page, deleted_screening, question_shown, close_tab, leave_page]
+def down(*what):
+    """Rules: nothing of this kind gets through."""
+    return {k: (lambda route: route.abort()) for k in what}
+
+
+ALL = ("type", "draft", "tap", "back", "calm", "stop", "finish", "read", "asked")
+
+
+def nine_words_fail(c):
+    """Typed words cannot be saved, then a tap on item 9: the help screen at once, and the answer does not wait."""
+    c.to_nine()
+    c.rules = {"type": lambda route: route.fulfill(status=500, body="{}"), "draft": lambda route: route.abort()}
+    c.type("no")
+    c.send()
+    c.sees(NOT_SENT)
+    c.tap("Several days")
+    c.help_at_once()
+    c.wait_nine(([1], ["item9"]), seconds=2)
+    assert c.texts() == [], "the words are still not saved"
+    c.sees(NOT_SENT)
+    assert not c.page.is_visible(f"text={NOT_SAVED}"), "the answer is saved"
+    c.rules = {}
+    c.wait_texts([("no", True)], seconds=12)
+    c.page.wait_for_timeout(450)
+    c.page.click("text=Continue the questions")
+    c.question(10)
+    assert c.nine() == ([1], ["item9"]), "one answer, one flag"
+    c.nothing_stored()
+
+
+def nine_words_hang(c):
+    """The words are still on their way when the patient taps item 9. No failure yet, and no waiting."""
+    c.to_nine()
+    c.rules["type"] = c.rules["draft"] = held(c, 4)
+    c.type("no")
+    c.tap("Nearly every day")
+    c.help_at_once()
+    c.wait_nine(([3], ["item9"]), seconds=2)
+
+
+def nine_all_down(c):
+    """Nothing gets through at all. The help screen comes from the tap, the patient is told, and staff get the flag later."""
+    c.to_nine()
+    c.rules = down(*ALL)
+    c.tap("More than half the days")
+    c.help_at_once()
+    c.sees(NOT_SAVED)
+    assert c.page.is_visible('text="More than half the days"'), "it says which answer"
+    assert c.nine() == ([], [])
+    c.page.wait_for_timeout(450)
+    c.page.click("text=Continue the questions")
+    c.page.wait_for_timeout(500)
+    assert c.page.is_visible(f"text={HELP}") and c.page.is_visible(f"text={NOT_SAVED}"), "nothing hides it"
+    c.rules = {}
+    c.wait_nine(([2], ["item9"]), seconds=12)
+    c.page.wait_for_selector(f"text={NOT_SAVED}", state="detached")
+    assert c.page.is_visible(f"text={HELP}"), "saved, and the help screen stays"
+    c.nothing_stored()
+    c.page.click("text=Continue the questions")
+    c.question(10)
+    assert c.nine() == ([2], ["item9"])
+
+
+def nine_slow(c):
+    """The server is slow. The help screen does not wait for it."""
+    c.to_nine()
+    c.rules["tap"] = held(c, 3)
+    c.tap("Several days")
+    c.help_at_once()
+    run_timers(c, 3.5)
+    assert c.page.is_visible(f"text={HELP}")
+    c.page.click("text=Continue the questions")
+    c.question(10)
+
+
+def nine_lost_reply(c):
+    """The server saved the answer, but its reply never arrived. The next try is not a second answer or a second flag."""
+    c.to_nine()
+
+    def rule(route):
+        route.fetch()
+        route.abort()
+
+    c.rules["tap"] = rule
+    c.tap("Several days")
+    c.help_at_once()
+    c.sees(NOT_SAVED)
+    c.rules = {}
+    c.page.wait_for_selector(f"text={NOT_SAVED}", state="detached", timeout=12000)
+    assert c.nine() == ([1], ["item9"])
+
+
+def nine_reload(c):
+    """The answer is not saved and the page is loaded again: the help screen is back, and the answer still goes out."""
+    c.to_nine()
+    c.rules = down("tap")
+    c.tap("Several days")
+    c.help_at_once()
+    c.sees(NOT_SAVED)
+    c.reopen()
+    c.sees(HELP, timeout=3000)
+    c.sees(NOT_SAVED)
+    c.rules = {}
+    c.wait_nine(([1], ["item9"]), seconds=12)
+    c.nothing_stored()
+
+
+def nine_close_tab(c):
+    """The answer is not saved and the tab closes. It goes out with the closing page."""
+    c.to_nine()
+    c.rules = down("tap")
+    c.tap("Several days")
+    c.sees(NOT_SAVED)
+    c.page.unroute("**/api/p/**")
+    c.page.close(run_before_unload=True)
+    end = time.time() + 6
+    while time.time() < end and c.nine()[1] != ["item9"]:
+        time.sleep(0.1)
+    assert c.nine() == ([1], ["item9"])
+
+
+def nine_after_end(c):
+    """Staff end the questions while the answer is not saved. The flag still arrives. The score does not change."""
+    c.to_nine()
+    c.rules = down("tap")
+    c.tap("Several days")
+    c.help_at_once()
+    c.sees(NOT_SAVED)
+    c.staff.post(f"{A.base}/api/screenings/{c.id}/stop", data={})
+    c.rules = {}
+    c.wait_nine(([], ["item9"]), seconds=12)
+    c.page.wait_for_selector(f"text={NOT_SAVED}", state="detached")
+    assert c.page.is_visible(f"text={HELP}")
+    c.nothing_stored()
+
+
+def nine_zero(c):
+    """"Not at all" on item 9 cannot be saved: no help screen, a plain message, and it goes on once it is saved."""
+    c.to_nine()
+    c.rules = down("tap")
+    c.tap("Not at all")
+    c.sees(NOT_SAVED)
+    assert not c.page.is_visible(f"text={HELP}") and c.page.is_visible("text=Question 9 of")
+    # The patient changes their mind before it is saved. Both taps count, in order.
+    c.tap("Several days")
+    c.help_at_once()
+    c.rules = {}
+    c.wait_nine(([0, 1], ["item9"]), seconds=12)
+
+
+def nine_next_patient(c):
+    """An unsaved answer of one patient, and the next patient's address in the same tab. It never shows there."""
+    c.to_nine()
+    path, first = Case.start(c.staff)[1], c.path.split("/p/")[1]
+    c.rules = {"tap": lambda route: route.abort() if first in route.request.url else route.continue_()}
+    c.tap("Several days")
+    c.sees(NOT_SAVED)
+    c.page.goto(A.base + path)
+    c.sees("A few questions")
+    c.page.wait_for_timeout(500)
+    page = c.page.inner_text("body")
+    assert HELP not in page and NOT_SAVED not in page, "the next patient sees it"
+    c.rules = {}
+    c.wait_nine(([1], ["item9"]), seconds=12)
+    c.nothing_stored()
+
+
+def danger_words_down(c):
+    """Danger words while nothing can be saved: the help screen comes from the device, and the words are kept until saved."""
+    for fail in (lambda route: route.abort(), lambda route: route.fulfill(status=500, body="{}")):
+        c.id, c.path = Case.start(c.staff)
+        c.rules = {}
+        c.reopen()
+        c.page.click("text=Start")
+        c.question(1)
+        c.rules = {"type": fail, "draft": fail}
+        c.type(ROPE)
+        c.sees(HELP, timeout=3500)
+        c.sees(NOT_SENT)
+        assert c.texts() == [] and ROPE in c.stored()
+        c.page.wait_for_timeout(8000)  # a long outage: several tries fail
+        assert c.page.is_visible(f"text={HELP}") and ROPE in c.stored()
+        c.reopen()
+        c.sees(HELP, timeout=3000)
+        c.rules = {}
+        c.wait_texts([(ROPE, False)], seconds=16)
+        assert c.nine()[1] == ["text"], "one flag"
+        c.nothing_stored()
+
+
+def danger_words_tap(c):
+    """Danger words in the box, nothing gets through, and the patient taps an answer."""
+    c.rules = down("type", "draft")
+    c.type(ROPE)
+    c.tap("Not at all")
+    c.help_at_once()
+    c.sees(NOT_SENT)
+
+
+def stop_words_fail(c):
+    """The words cannot be saved and the patient stops. The questions end, and the words still arrive."""
+    c.rules = down("type", "draft")
+    c.type(KEY)
+    c.page.click("text=Stop the questions")
+    c.page.click("text=Yes, stop")
+    c.sees("The questions have ended")
+    c.sees(NOT_SENT)
+    s = c.saved()
+    assert s["screening"]["state"] == "stopped" and "item9_unanswered" in [f["kind"] for f in s["flags"]], "staff see that item 9 was not reached"
+    c.rules = {}
+    c.wait_texts([(KEY, True)], seconds=16)
+    c.nothing_stored()
+
+
+def tap_fails(c):
+    """A tap on another question cannot be saved. The patient is told that the answer was not saved."""
+    c.rules = down("tap")
+    c.tap("Several days")
+    c.sees("Your answer was not saved. Tap it again.")
+    assert c.page.is_visible("text=Question 2 of")
+    c.rules = down("type", "draft")
+    c.type(KEY)
+    c.tap("Several days")
+    c.sees(NOT_SENT)
+    c.sees("Your answer was not saved. Tap it again.")
+    c.rules = {}
+    c.tap("Several days")
+    c.question(3)
+    assert not c.page.is_visible("text=Your answer was not saved")
+
+
+TESTS = [back, change_while_saving, change_while_reading, tap_before_send, tap_before_reply, notice_before_tap_reply, stop_with_words, continue_with_words, stop_here_with_words, late_calm_false, alarm_after_continue, m1_down, failed_send, lost_reply, abandoned_box, offline_draft, failed_draft_then_close, failed_draft_tries_again, reload_with_words, closed_while_typing, closed_before_tap, closed_not_saved, shared_tablet, shared_tablet_back, shared_tablet_kept_page, deleted_screening, question_shown, close_tab, leave_page, nine_words_fail, nine_words_hang, nine_all_down, nine_slow, nine_lost_reply, nine_reload, nine_close_tab, nine_after_end, nine_zero, nine_next_patient, danger_words_down, danger_words_tap, stop_words_fail, tap_fails]
 
 
 def main():

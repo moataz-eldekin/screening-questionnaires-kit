@@ -58,9 +58,12 @@ export function whyUnread(t: TypedText): string {
   return why.join(" ");
 }
 
-/** Saved in the last 30 seconds and not read yet. After that it is a flag. No signing and no deleting meanwhile. */
+/**
+ * Saved in the last 30 seconds, not read yet and without a flag. After that it is a flag. No signing and no deleting
+ * meanwhile. An urgent text has its flag at once, and that flag alone decides: open it blocks, handled it does not.
+ */
 export function textWaiting(t: TypedText, now = Date.now()): boolean {
-  return t.reader === "pending" && !textUnread(t, now);
+  return t.reader === "pending" && !textUrgent(t) && !textUnread(t, now);
 }
 /** Text that asks for the full PHQ-9. A text that came after the end does not: the questions are over. */
 export function asksFull(t: TypedText): boolean {

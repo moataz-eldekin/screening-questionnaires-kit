@@ -11,7 +11,6 @@
  * When you are not sure about a phrase, let it raise. Add everyday phrases to EVERYDAY one at a time,
  * and add a test for both directions (tests/safety-raise.ts and tests/safety-quiet.ts).
  */
-import { ON_ITEM9 } from "./flags";
 import { ITEM9 } from "./instruments";
 
 // ---------- 1. Normalize ----------
@@ -228,8 +227,15 @@ export function startsPlainNo(text: string): boolean {
   return isPlainNo(t) || ["not at all", "never", "none", "nope", "absolutely not", "definitely not", "zero"].some((w) => w.startsWith(t));
 }
 
-/** Checks one typed text. `before` is what the patient typed just before it, so a thought split over two texts is seen whole. */
-export function checkTyped(item: string, text: string, before?: string): string[] {
+/** Stands for a match when the list found nothing, but the text is on item 9 and is not a plain no. */
+export const ON_ITEM9 = "typed on item 9";
+
+/**
+ * Checks one typed text. The server runs it on every save. The patient screen runs it too, so the help screen comes
+ * up when nothing can be saved. `draft`: the patient may still be typing a plain no.
+ * `before` is what the patient typed just before it, so a thought split over two texts is seen whole.
+ */
+export function checkTyped(item: string, text: string, before?: string, draft = false): string[] {
   const found = scanText(text);
   if (!found.length && before) {
     // Only when the two together say something neither says alone.
@@ -237,9 +243,7 @@ export function checkTyped(item: string, text: string, before?: string): string[
     const alone = new Set(scanText(before));
     if (joined.some((w) => !alone.has(w))) found.push(...joined.filter((w) => !alone.has(w)));
   }
-  if (item === ITEM9 && !found.length) {
-    if (!isPlainNo(text)) return [ON_ITEM9];
-  }
+  if (item === ITEM9 && !found.length && !isPlainNo(text) && !(draft && startsPlainNo(text))) return [ON_ITEM9];
   return found;
 }
 

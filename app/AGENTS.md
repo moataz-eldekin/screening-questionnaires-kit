@@ -8,6 +8,7 @@
 - Never refuse, cut or lose typed text, also after the end. `addTyped` saves it and runs the word list before anything else.
 - In the browser every typed word goes through `lib/outbox.ts`: before a tap, Back, Stop or Continue, as a draft while the patient types, and when the page closes. Empty the box only when the server has saved exactly what is in it.
 - A check that can refuse a change runs inside `updateScreening` or `deleteScreening`, on the version it gets there, and throws `Refused`. A check before it is not enough: the patient may type in between. The callback must be safe to run twice. After a change there run `npm run test:together`.
+- An answer to item 9 has its own `Outbox` line and never waits for words. Above "Not at all", and for words the list matches, `alarm` shows the help screen before anything is sent. Never make the help screen wait for a save, a reply or M1. `tap` never refuses item 9 above "Not at all": when the question is not open it goes to `uncounted`, which raises the flag and never counts.
 - Every reply to the patient screen goes through `take`. Only the answer to Continue or Stop here may close the help screen. After a change there run `npm run test:browser`.
 - Texts of one box are versions of one entry (`entriesOf`). Show the latest words, keep the earlier ones, and look for flags in all of them.
 - A sentence that says something happened needs a stored record. Add it to `tests/claims.ts`, with the record and without it. The test fails for a sentence that is not listed.
@@ -21,4 +22,4 @@
 - Every change to `lib/safety.ts` needs a sentence in `tests/typed-raise.json` or `tests/typed-quiet.json`. Do not tune it on the lines a blind list missed and then call that list unseen. If the two lists conflict, raising wins.
 - After a change to a prompt, a fact or a sample, run the live eval with `RECORD_DEMO=1`, or demo mode has no reply to show.
 - Keep "this app alerts nobody by itself" on the staff pages.
-- Code the browser imports (`lib/instruments.ts`, `lib/format.ts`, `lib/client.ts`, `lib/types.ts`) must not import Node modules.
+- Code the browser imports (`lib/instruments.ts`, `lib/safety.ts`, `lib/outbox.ts`, `lib/format.ts`, `lib/client.ts`, `lib/types.ts`) must not import Node modules.

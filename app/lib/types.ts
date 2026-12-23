@@ -68,6 +68,8 @@ export type AnswerEvent = {
   at: string;
   /** M1's suggestion that was on the screen when the patient tapped, if any. Shown to staff, never scored. */
   suggested?: number;
+  /** The patient screen's own id for the tap, so an answer that is sent twice is one answer. */
+  sent?: string;
 };
 
 /**
@@ -205,6 +207,8 @@ export type Screening = {
   endedBy?: "patient" | "staff" | "time";
   endedAt?: string;
   answers: AnswerEvent[];
+  /** Item 9 above "Not at all" that arrived when the question was not open, for example after the end. A flag, never a score. */
+  uncounted?: AnswerEvent[];
   typed: TypedText[];
   /** Flags the patient has already seen the calm screen for. */
   calmSeen: string[];

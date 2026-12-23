@@ -120,6 +120,11 @@ const CLAIMS: Claim[] = [
   { says: 'Later answered "Not at all".', record: "a later tap on item 9", on: flags, yes: [...nine, at("phq9-9", null), at("phq9-9", 0)], no: [...nine, at("phq9-9", null)] },
   { says: "PHQ-9 item 9 was not answered", record: "closed, no tap on item 9", on: flags, yes: [...nine, end()], no: [...nine, at("phq9-9", null)] },
   { says: "The questions ended before the one about", record: "closed, no tap on item 9", on: flags, yes: [...nine, end()], no: [...nine] },
+  { says: "This answer is not in the score, because it arrived when that question was not open.", record: "uncounted", on: flags, yes: [...nine, end(), at("phq9-9", 1)], no: [...nine, at("phq9-9", 1), end()] },
+  { says: "An answer arrived later. It has its own flag.", record: "uncounted", on: flags, yes: [...nine, end(), at("phq9-9", 1)], no: [...nine, end()] },
+  { says: 'PHQ-9 item 9 was above "Not at all" in an answer that is not in the score.', record: "uncounted", on: facts, yes: [...nine, end(), at("phq9-9", 1)], no: [...nine, at("phq9-9", 1), end()] },
+  { says: "PHQ-9 item 9 has no answer in the score", record: "uncounted, no number on item 9", on: facts, yes: [...nine, end(), at("phq9-9", 1)], no: [...nine, end()] },
+  { says: "Several days (not in the score)", record: "uncounted", on: (s) => toCsv([s]), yes: [...nine, end(), at("phq9-9", 1)], no: [...nine, at("phq9-9", 1), end()] },
   { says: "PHQ-9 item 9 has no answer", record: "no number on item 9", on: facts, yes: [...nine, end()], no: [...nine, at("phq9-9", 0)] },
   { says: "Only the PHQ-2 was asked, so item 9 (thoughts of self-harm) was not asked.", record: "closed after the short step", on: cards, short: true, yes: [taps(0, 0), (s) => finish(s)], no: [taps(0)] },
   { says: "The full PHQ-9 was not asked", record: "the short step ended under 3", on: facts, short: true, yes: [taps(0, 0), (s) => finish(s)], no: [taps(3)] },
@@ -159,6 +164,8 @@ const CLAIMS: Claim[] = [
 const FROM_CODE: Array<[says: string, file: string, line: string, record: string]> = [
   ["Your words are saved. One moment.", "components/patient/PatientScreen.tsx", "{reading ?", "a save the server confirmed (`saved` starts `read`)"],
   ["Your words may not have been sent.", "components/patient/PatientScreen.tsx", "{unsaved ?", "words in the outbox after a failed try"],
+  ["Your answer has not been saved yet.", "components/patient/PatientScreen.tsx", "{unsavedAnswer ?", "an answer in its line after a failed try"],
+  ["Your answer was not saved. Tap it again.", "components/patient/PatientScreen.tsx", "if (tap) setError(NOT_TAPPED)", "a tap that was not sent, or got no reply"],
   ["On the help screen the patient pressed:", "app/(staff)/screenings/[id]/page.tsx", "{s.calmChoices?.length ?", "calmChoices"],
   ["No action recorded yet.", "app/(print)/print/[id]/page.tsx", "f.resolution ?", "resolutions"],
   ["Not signed.", "app/(print)/print/[id]/page.tsx", "{s.signed ?", "signed"],
@@ -189,6 +196,7 @@ const FROM_CODE: Array<[says: string, file: string, line: string, record: string
 
 /** Labels, questions, instructions, rules, errors, and parts of the sentences above. */
 const NO_EVENT = [
+  'was above "Not at all"',
   "What the patient typed", "WHAT THE PATIENT TYPED", "Handled flags", "A person has to check this", "A person must read this text", "Typed words may point to danger", "What did you do?", "Pick what you did.", "Write one line about what you did", "Record what you did about every safety flag first.", "Read what the patient typed", "I have read all of this", "Read it and found no safety concern", "Did a safety assessment",
   "Also the earlier words under each text.", "Word for word. Typed words never change a score.", "The tap and the typed words do not seem to match.", "Stay close to the patient while they answer.", "Any answer above", "Built on Sully M1.", "Urgent flags come first.", "The full form follows at a score of 3 or more.", "In demo mode M1's replies are recorded ones.", "Typed words are sent to M1", "A few questions about how you have been feeling",
   "Your care team can read this", "Those are all the questions", "How the wording was checked", "No fact is missing or used twice", "has a quote that is not in its facts", "The fact", "Flags with no recorded action", "What was flagged", "Patient's own words, typed on", "Safety check of typed text", "Match typed text to an answer", "Take out this line:", "typed on item 9", "a step is left but every question is answered", "patient has", "patients have", "flag has", "flags have", "answered", "Not finished", "Already recorded", "Already running", "Already closed",

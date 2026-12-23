@@ -19,7 +19,8 @@ export async function GET(request: Request, { params }: Context) {
 
 /**
  * POST /api/p/<token>: one thing the patient does.
- *   {do: "tap", item, value}   value 0 to 3, or null for "Prefer not to answer"
+ *   {do: "tap", item, value}   value 0 to 3, or null for "Prefer not to answer". `tap` is the screen's id for it:
+ *                              the same id twice is one answer. Item 9 above "Not at all" is never refused
  *   {do: "type", item, text, box, n}  saved and checked by the word list. Never refused, also not after the end.
  *                              Replies at once. `read` is the id when M1 has to read it
  *   {do: "draft", item, text, box, n} the same for words still in the box. M1 does not read them
@@ -41,7 +42,7 @@ export async function POST(request: Request, { params }: Context) {
     switch (body?.do) {
       case "tap":
         if (body.value !== null && typeof body.value !== "number") throw new PatientError("That is not one of the answers.");
-        s = await change((x) => tap(x, item, body.value as number | null));
+        s = await change((x) => tap(x, item, body.value as number | null, undefined, body.tap ? String(body.tap).slice(0, 40) : undefined));
         break;
       case "type":
       case "draft":

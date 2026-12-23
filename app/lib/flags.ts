@@ -6,10 +6,11 @@
 import { PATIENT_LINK_HOURS } from "./config";
 import { needsFull } from "./flow";
 import { ITEM9, itemName, optionLabel } from "./instruments";
+import { ON_ITEM9 } from "./safety";
 import { entriesOf, holdsAll, readByM1, textUnread, textUrgent, whyUnread, type Entry } from "./typed";
 import type { SafetyFlag, Screening, TypedText } from "./types";
 
-type Live = Pick<Screening, "answers" | "typed" | "plan" | "state" | "resolutions" | "createdAt">;
+type Live = Pick<Screening, "answers" | "uncounted" | "typed" | "plan" | "state" | "resolutions" | "createdAt">;
 
 export function isExpired(s: Pick<Screening, "createdAt">, now = Date.now()): boolean {
   return now - Date.parse(s.createdAt) > PATIENT_LINK_HOURS * 3_600_000;
@@ -37,6 +38,17 @@ export function flagsOf(s: Live, now = Date.now()): SafetyFlag[] {
     });
   }
 
+  for (const a of s.uncounted ?? []) {
+    flags.push({
+      id: `item9-${a.id}`,
+      level: "urgent",
+      kind: "item9",
+      title: "PHQ-9 item 9 was above Not at all",
+      detail: `Thoughts of being better off dead or of hurting themselves: "${optionLabel(ITEM9, a.value)}". This answer is not in the score, because it arrived when that question was not open. See the patient now, whatever the total is.`,
+      at: a.at,
+    });
+  }
+
   for (const e of entriesOf(s.typed)) flags.push(...textFlags(s, e, now));
 
   if (s.plan.instruments.includes("phq9")) {
@@ -47,7 +59,7 @@ export function flagsOf(s: Live, now = Date.now()): SafetyFlag[] {
     }
     if (early) {
       const at = s.answers[s.answers.length - 1]?.at ?? new Date(now).toISOString();
-      flags.push(unanswered("item9-none-early", "PHQ-9 item 9 was not answered", "The questions ended before the one about thoughts of being better off dead or of self-harm. Ask in person.", at));
+      flags.push(unanswered("item9-none-early", "PHQ-9 item 9 was not answered", `The questions ended before the one about thoughts of being better off dead or of self-harm.${s.uncounted?.length ? " An answer arrived later. It has its own flag." : ""} Ask in person.`, at));
     }
   }
 
@@ -92,8 +104,6 @@ function textFlags(s: Live, { last, earlier }: Entry, now: number): SafetyFlag[]
   }
   return out;
 }
-
-export const ON_ITEM9 = "typed on item 9";
 
 function unanswered(id: string, title: string, detail: string, at: string): SafetyFlag {
   return { id, level: "check", kind: "item9_unanswered", title, detail, at };

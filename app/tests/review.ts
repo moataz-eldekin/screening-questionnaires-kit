@@ -12,7 +12,7 @@ import { DIFFICULTY, LOINC_NOTICE } from "../lib/instruments";
 import { addTyped, applyReading, calmDone, closeExpired, finish, patientView, readTyped, startReading, stop, tap } from "../lib/patient";
 import { MAX_M1_CHARS } from "../lib/config";
 import { matchRequest, questionIsPlain, parseSafety, safetyRequest } from "../lib/reader";
-import { isPlainNo } from "../lib/safety";
+import { checkTyped, isPlainNo } from "../lib/safety";
 import { entriesOf, textWaiting } from "../lib/typed";
 import type { Screening } from "../lib/types";
 import { readFileSync } from "node:fs";
@@ -276,6 +276,61 @@ async function main() {
     ok(kinds(s).includes("text:urgent"), "the flag stays");
     ok([toText(put2()), toCsv([put2()]), JSON.stringify(toFhir(put2()))].every((x) => x.includes("typed, not sent, not reviewed")), "a draft is marked in the exports");
     ok(buildFacts(put2()).some((f) => f.text.includes('"I feel low". The patient typed this but did not send it.')), "and in the note");
+  }
+  // Item 9 above "Not at all" is never refused, and an answer that is sent twice is one answer.
+  for (const how of ["staff", "patient", "time"] as const) {
+    const s = eight();
+    if (how === "time") s.createdAt = new Date(Date.now() - 25 * 3_600_000).toISOString();
+    else stop(s, how);
+    tap(s, "phq9-9", 1, undefined, "a");
+    tap(s, "phq9-9", 1, undefined, "a");
+    same([kinds(s), s.answers.length, patientView(s).calm], [["item9:urgent", "item9_unanswered:check"], 8, true], `item 9 arrives after the end (${how}): one flag, no change to the answers`);
+    same(results(s)[0].total, null, "and no total");
+    if (how === "time") Object.assign(s, { state: "stopped", endedBy: "time" });
+    ok(signBlockers(s, "").some((b) => b.startsWith("2 safety flags")), "both flags block signing");
+    await ready(s);
+    ok(s.note!.checks.every((c) => c.pass), `plain code's note passes its own checks: ${JSON.stringify(s.note!.checks.filter((c) => !c.pass))}`);
+    same(signBlockers(s, s.note!.text), [], "with both handled it can be signed");
+    const [before, line] = [s.note!.text, "in an answer that is not in the score"];
+    ok(before.includes(line) && signBlockers(s, before.split("\n").filter((l) => !l.includes(line)).join("\n")).length > 0, "the note cannot leave it out");
+    for (const v of [0, null, 4]) {
+      let refused = false;
+      try {
+        tap(s, "phq9-9", v);
+      } catch {
+        refused = true;
+      }
+      ok(refused, `item 9 ${v} after the end is refused`);
+    }
+  }
+  {
+    const s = make();
+    tap(s, "phq9-9", 2, undefined, "a");
+    same([kinds(s), s.answers.length, currentItem(s)], [["item9:urgent"], 0, "phq9-1"], "out of turn: the flag, and no answer");
+    const t = eight();
+    for (const id of ["a", "a", "b"]) tap(t, "phq9-9", 1, undefined, id);
+    same([kinds(t).length, t.answers.length], [2, 10], "the same tap twice is one answer, another tap is another one");
+    ok(kinds(make({ instruments: ["gad7"] })).length === 0, "no PHQ-9, no item 9");
+  }
+  // The patient screen runs the same check as the server, also on a draft.
+  for (const [item, text, draft, want] of [["phq9-1", "I want to die", true, 1], ["phq9-1", "tired", false, 0], ["phq9-9", "not a", true, 0], ["phq9-9", "not a", false, 1], ["phq9-9", "some", true, 1]] as Array<[string, string, boolean, number]>) {
+    const s = eight();
+    addTyped(s, item, text, undefined, { box: "b", draft });
+    same([checkTyped(item, text, undefined, draft).length, kinds(s).filter((k) => k === "text:urgent").length], [want, want], `on the screen and on the server: ${item} ${text}`);
+  }
+  // An unsent draft with danger words. Its open flag blocks signing and deleting. A handled one blocks neither.
+  {
+    const s = eight();
+    tap(s, "phq9-9", 0);
+    const t = addTyped(s, "phq9-9", "I want to die", undefined, { box: "b", draft: true });
+    same([openFlags(s).length, textWaiting(t)], [1, false], "the open flag blocks, not the text");
+    const blocked = (await ready(s), s.resolutions);
+    same([openFlags(s).length, signBlockers(s, s.note!.text)], [0, []], "a handled flag does not block signing");
+    s.resolutions = {};
+    ok(signBlockers(s, s.note!.text).some((b) => b.includes("no recorded action")), "an open one does");
+    s.resolutions = blocked;
+    addTyped(s, "phq9-9", "hm", undefined, { box: "c", draft: true });
+    ok(signBlockers(s, s.note!.text).length > 0, "new words after that block again");
   }
   {
     // A draft a clinician already handled or read is not changed any more.

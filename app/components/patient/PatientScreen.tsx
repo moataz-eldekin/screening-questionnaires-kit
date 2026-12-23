@@ -3,8 +3,10 @@
 import { ArrowLeft, Phone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { asAppError, api, ClientError, postJson } from "@/lib/client";
-import { asLine, keepUnsaved, openedAnother, Outbox, passOnOthers, patientUrl, readUnsaved, type Entry } from "@/lib/outbox";
+import { ITEM9, optionLabel } from "@/lib/instruments";
+import { asLine, keepUnsaved, openedAnother, Outbox, passOnOthers, patientUrl, readUnsaved, type Answer, type Entry } from "@/lib/outbox";
 import type { PatientView } from "@/lib/patient";
+import { checkTyped } from "@/lib/safety";
 
 type Props = { token: string; clinic: string; first: PatientView };
 
@@ -17,6 +19,9 @@ type Box = { id: string; item: string; text: string; saved?: { text: string; dra
 /** A draft is saved this long after the last key, or this long after the first one while typing goes on. */
 const DRAFT_PAUSE_MS = 1_500;
 const DRAFT_MAX_MS = 5_000;
+/** A press without an answer from the server after this long has failed, and the patient is told. */
+const PRESS_TIMEOUT_MS = 10_000;
+const NOT_TAPPED = "Your answer was not saved. Tap it again. If this keeps happening, tell a staff member.";
 const emptyBox = (): Box => ({ id: "", item: "", text: "", since: 0 });
 
 export function PatientScreen({ token, clinic, first }: Props) {
@@ -30,6 +35,8 @@ export function PatientScreen({ token, clinic, first }: Props) {
   const [notice, setNotice] = useState(first.notice);
   /** Words that could not be saved. They stay on the screen until they are. */
   const [unsaved, setUnsaved] = useState("");
+  /** An answer to item 9 that could not be saved, as the patient saw it. */
+  const [unsavedAnswer, setUnsavedAnswer] = useState("");
   const [error, setError] = useState("");
   const [confirmStop, setConfirmStop] = useState(false);
   const [told, setTold] = useState(false);
@@ -38,13 +45,19 @@ export function PatientScreen({ token, clinic, first }: Props) {
   /** The view on the screen, for replies that arrive later. */
   const shown = useRef(first);
   const seq = useRef(0);
-  /** Goes up with every reply that asks for the help screen. */
+  /** Goes up with every reply, tap or typed text that asks for the help screen. */
   const alarms = useRef(0);
   /** Goes up with every notice, so an action clears only a notice the patient could already see. */
   const notices = useRef(0);
   const box = useRef<Box>(emptyBox());
   const timer = useRef<number | undefined>(undefined);
   const outbox = useRef<Outbox<Reply> | null>(null);
+  /** Answers to item 9. Their own line, so they never wait behind words that cannot be saved. */
+  const answers = useRef<Outbox<Reply, Answer> | null>(null);
+  /** The last tap on item 9: its place in `seq`, and the notices at that moment. */
+  const nine = useRef({ n: 0, seen: 0 });
+  /** What was typed on this page, in order. The word list looks at two texts in a row. */
+  const said = useRef<Entry[]>([]);
   /** Words of other patient addresses that this tab still holds. They go out without a word on this screen. */
   const others = useRef<{ flush: () => Promise<boolean>; leave: (room?: number) => number }[]>([]);
   /** What this tab held before a reload is read. Until then nothing may be written over it. */
@@ -73,10 +86,11 @@ export function PatientScreen({ token, clinic, first }: Props) {
   useEffect(() => {
     const leave = () => {
       put(true);
-      let room = line().leave();
+      let room = line().leave(taps().leave());
       for (const o of others.current) room = o.leave(room);
     };
     const flush = () => {
+      void taps().flush();
       void line().flush();
       for (const o of others.current) void o.flush();
     };
@@ -87,6 +101,7 @@ export function PatientScreen({ token, clinic, first }: Props) {
       put(true);
       clearBox();
       setUnsaved("");
+      setUnsavedAnswer("");
       window.location.reload();
     };
     const start = window.setTimeout(recover, 0);
@@ -117,12 +132,28 @@ export function PatientScreen({ token, clinic, first }: Props) {
     outbox.current ??= new Outbox<Reply>(url, { saved, gone, tried: report });
     return outbox.current;
   }
+  function taps(): Outbox<Reply, Answer> {
+    const answered = (reply: Reply) => {
+      persist();
+      take(reply.view, { move: nine.current.n === seq.current, notice: nine.current.seen });
+    };
+    answers.current ??= new Outbox<Reply, Answer>(url, {
+      saved: (_, reply) => answered(reply),
+      refused: (_, reply) => (reply?.view ? answered(reply) : persist()),
+      gone,
+      tried: (ok) => {
+        setUnsavedAnswer(ok ? "" : taps().waiting.map((a) => optionLabel(a.item, a.value)).join("\n"));
+        persist();
+      },
+    });
+    return answers.current;
+  }
   /** What the server does not have yet stays in this tab until it is saved, also when the questions are closed. */
   function persist() {
     if (!recovered.current) return;
     const b = box.current;
     const inBox = b.text.trim() && b.saved?.text !== b.text ? { box: b.id, item: b.item, text: b.text } : undefined;
-    keepUnsaved(token, { line: [...line().waiting], box: inBox });
+    keepUnsaved(token, { line: [...line().waiting], box: inBox, answers: [...taps().waiting] });
   }
   function recover() {
     others.current = passOnOthers(token);
@@ -130,6 +161,10 @@ export function PatientScreen({ token, clinic, first }: Props) {
     const kept = readUnsaved(token);
     if (!kept) return persist();
     const b = kept.box;
+    // Not saved, so the server did not ask for the help screen. This page does.
+    for (const a of kept.answers ?? []) taps().add(a);
+    for (const e of kept.line) look(e);
+    if (kept.answers?.some((a) => a.value)) alarm();
     if (b && shown.current.state === "open" && !shown.current.calm && shown.current.question?.item === b.item && !box.current.id) {
       for (const e of kept.line) line().add(e);
       box.current = { ...emptyBox(), id: b.box, item: b.item, text: b.text };
@@ -137,9 +172,25 @@ export function PatientScreen({ token, clinic, first }: Props) {
       setTyping(true);
       setStarted(true);
       put(true);
-    } else for (const e of asLine(kept)) line().add(e);
+    } else {
+      for (const e of asLine(kept)) line().add(e);
+      if (b) look({ ...b, draft: true, n: 0 });
+    }
     persist();
+    void taps().flush();
     void line().flush();
+  }
+
+  /** The help screen, from this device. It waits for no save and no reply. */
+  function alarm() {
+    alarms.current++;
+    if (!shown.current.calm) show({ ...shown.current, calm: true });
+  }
+  /** The word list runs here too, exactly as on the server. */
+  function look(e: Entry) {
+    const before = said.current.findLast((x) => !(x.box === e.box && x.draft && e.text.includes(x.text)))?.text;
+    said.current.push(e);
+    if (checkTyped(e.item, e.text.trim(), before, e.draft).length) alarm();
   }
 
   /**
@@ -148,6 +199,8 @@ export function PatientScreen({ token, clinic, first }: Props) {
    */
   function take(next: PatientView, how: { move: boolean; from?: number; notice?: number }) {
     if (next.calm) alarms.current++;
+    // First, because the words in the box can ask for the help screen too.
+    if (how.move && next.state === "open" && next.question?.item !== shown.current.question?.item) closeBox(false);
     // Only the answer to Continue or Stop here takes the help screen away, and not if another reply asked for it since.
     const calm = next.calm || (shown.current.calm && how.from !== alarms.current);
     if (next.notice) {
@@ -161,7 +214,6 @@ export function PatientScreen({ token, clinic, first }: Props) {
     }
     if (!how.move && calm === shown.current.calm) return;
     const now = how.move ? { ...next, calm } : { ...shown.current, calm };
-    if (how.move && now.question?.item !== shown.current.question?.item) closeBox(false);
     show(now);
   }
   function show(now: PatientView) {
@@ -191,8 +243,10 @@ export function PatientScreen({ token, clinic, first }: Props) {
     if (!b.text.trim() || known(b, draft)) return;
     window.clearTimeout(timer.current);
     b.since = 0;
-    line().add({ box: b.id, item: b.item, text: b.text, draft, n: line().next() });
+    const entry = { box: b.id, item: b.item, text: b.text, draft, n: line().next() };
+    line().add(entry);
     persist();
+    look(entry);
   }
   /** The next question gets an empty box. Words typed since the last press go out first. */
   function closeBox(draft: boolean) {
@@ -257,27 +311,36 @@ export function PatientScreen({ token, clinic, first }: Props) {
     }
   }
 
-  /** Saves what is in the box. False when that failed: then nothing else happens, and the words stay. */
-  async function deliver(): Promise<boolean> {
+  /** Saves what is in the box, and an answer to item 9 that still waits. Both keep trying when that failed. */
+  async function deliver(): Promise<{ words: boolean; answer: boolean }> {
     put(false);
-    return line().flush();
+    const [answer, words] = await Promise.all([taps().flush(), line().flush()]);
+    return { words, answer };
   }
 
-  /** One press. The words in the box are saved first, then the press itself is sent. */
-  async function press(request: () => Promise<Reply>, calm = false) {
+  /**
+   * One press. The words in the box are saved first, then the press itself is sent. If the words cannot be saved,
+   * it is not sent, because the next question can depend on them. `ends`: stopping does not wait for them.
+   */
+  async function press(request: () => Promise<Reply>, { calm = false, tap = false, ends = false } = {}) {
     const seen = notices.current;
     const n = ++seq.current;
     setBusy(true);
     setError("");
     setConfirmStop(false);
     try {
-      if (!(await deliver())) return;
+      const { words, answer } = await deliver();
+      if (!answer || !(words || ends)) {
+        if (tap) setError(NOT_TAPPED);
+        return;
+      }
       const from = calm ? alarms.current : undefined;
       const { view: next } = await request();
       take(next, { move: n === seq.current, from, notice: seen });
     } catch (err) {
       const now = err instanceof ClientError ? (err.body.view as PatientView | undefined) : undefined;
       if (now && now.state !== "open") take(now, { move: true });
+      else if (tap && !now) setError(NOT_TAPPED);
       else setError(`${asAppError(err).message} If this keeps happening, tell a staff member.`);
     } finally {
       setBusy(false);
@@ -285,7 +348,31 @@ export function PatientScreen({ token, clinic, first }: Props) {
   }
   function send(body: Record<string, unknown>) {
     // The second half of a double tap must not answer the question that just appeared.
-    if (settled.current) void press(() => postJson<Reply>(url, body), body.do === "calm");
+    if (!settled.current) return;
+    const request = () => api<Reply>(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(PRESS_TIMEOUT_MS) });
+    void press(request, { calm: body.do === "calm", tap: body.do === "tap", ends: body.do === "stop" || body.choice === "stop" });
+  }
+  function answer(item: string, value: number | null) {
+    if (item === ITEM9) void answerNine(value);
+    else send({ do: "tap", item, value });
+  }
+  /**
+   * Item 9. Above "Not at all" the help screen comes up from the tap itself, before anything is sent. The answer goes
+   * out at once, next to the words in the box and not after them, and again until it is saved.
+   */
+  async function answerNine(value: number | null) {
+    if (!settled.current) return;
+    nine.current = { n: ++seq.current, seen: notices.current };
+    setError("");
+    setConfirmStop(false);
+    taps().add({ tap: Math.random().toString(36).slice(2, 12), item: ITEM9, value });
+    persist();
+    if (value) alarm();
+    else setBusy(true);
+    put(false);
+    void line().flush();
+    await taps().flush();
+    if (!value) setBusy(false);
   }
   const goBack = (item: string) => press(() => api<Reply>(`${url}?at=${encodeURIComponent(item)}`));
 
@@ -325,6 +412,15 @@ export function PatientScreen({ token, clinic, first }: Props) {
         <p role="status" className="rounded-[16px] border border-ink bg-paper px-5 py-4 text-[18px] font-medium">
           {notice}
         </p>
+      ) : null}
+      {unsavedAnswer ? (
+        <div role="alert" className="flex flex-col items-start gap-3 rounded-[16px] border-2 border-ink bg-paper px-5 py-4 text-[18px]">
+          <p className="font-medium">{view.crisis.answerNotSaved}</p>
+          <blockquote className="border-l-2 border-ink pl-4 whitespace-pre-wrap">{unsavedAnswer}</blockquote>
+          <button type="button" disabled={busy} onClick={sendText} className="rounded-full border border-ink bg-paper px-6 py-3 font-medium disabled:opacity-60">
+            Send again
+          </button>
+        </div>
       ) : null}
       {unsaved ? (
         <div role="alert" className="flex flex-col items-start gap-3 rounded-[16px] border-2 border-ink bg-paper px-5 py-4 text-[18px]">
@@ -472,11 +568,11 @@ export function PatientScreen({ token, clinic, first }: Props) {
 
       <div role="group" aria-label="Answers" className="flex flex-col gap-3">
         {q.options.map((o) => (
-          <button key={`${q.item}-${o.value}`} type="button" disabled={busy} aria-pressed={q.answer === o.value} onClick={() => send({ do: "tap", item: q.item, value: o.value })} className={`${big} ${q.answer === o.value ? "border-ink bg-fog font-medium" : "border-silver bg-paper"}`}>
+          <button key={`${q.item}-${o.value}`} type="button" disabled={busy} aria-pressed={q.answer === o.value} onClick={() => answer(q.item, o.value)} className={`${big} ${q.answer === o.value ? "border-ink bg-fog font-medium" : "border-silver bg-paper"}`}>
             {o.label}
           </button>
         ))}
-        <button type="button" disabled={busy} aria-pressed={q.answer === null} onClick={() => send({ do: "tap", item: q.item, value: null })} className={`self-start py-2 text-[18px] underline underline-offset-4 ${q.answer === null ? "font-medium" : "text-graphite"}`}>
+        <button type="button" disabled={busy} aria-pressed={q.answer === null} onClick={() => answer(q.item, null)} className={`self-start py-2 text-[18px] underline underline-offset-4 ${q.answer === null ? "font-medium" : "text-graphite"}`}>
           Prefer not to answer
         </button>
       </div>

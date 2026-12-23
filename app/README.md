@@ -63,6 +63,6 @@ Restart the dev server after a change in `lib/` or `config/`.
 | `lib/ask.ts` | One request to M1, or the recorded reply in demo mode |
 | `lib/samples.ts` | Plays a sample session |
 | `app/p/[token]`, `components/patient/PatientScreen.tsx` | The patient screen |
-| `lib/outbox.ts` | Every typed word leaves the browser through here, in order. Tries again, and keeps unsaved words for a reload |
+| `lib/outbox.ts` | Every typed word leaves the browser through here, in order, and every answer to item 9 in a line of its own. Tries again, and keeps what is not saved for a reload |
 
 Records are JSON files under `data/` (gitignored). Use a real database before real patient data.

@@ -5,11 +5,11 @@
 import { randomUUID } from "node:crypto";
 import crisis from "../config/crisis.json";
 import { MAX_M1_CHARS, MAX_READ_PER_ITEM, MAX_READ_PER_SCREENING, PATIENT_LINK_HOURS } from "./config";
-import { calmDue, isClosed, isExpired, ON_ITEM9 } from "./flags";
+import { calmDue, isClosed, isExpired } from "./flags";
 import { currentItem, steps } from "./flow";
 import { DIFFICULTY, instrumentOf, INSTRUMENTS, ITEM9, itemText, optionsFor } from "./instruments";
 import { matchRequest, parseMatch, parseSafety, safetyRequest } from "./reader";
-import { checkTyped, isPlainNo, looksLikeInstruction, startsPlainNo } from "./safety";
+import { checkTyped, isPlainNo, looksLikeInstruction } from "./safety";
 import { latest } from "./score";
 import { SullyError, type ChatRequest, type ChatResult } from "./sully";
 import { PENDING_MS, textReviewed, textUnread } from "./typed";
@@ -30,17 +30,28 @@ function needOpen(s: Screening): void {
 }
 
 /** Only the question on the screen, or one the patient already answered and went back to. */
+const onScreen = (s: Screening, item: string) => item === currentItem(s) || (steps(s).includes(item) && latest(s.answers).has(item));
 function needShown(s: Screening, item: string): void {
-  if (item !== currentItem(s) && !(steps(s).includes(item) && latest(s.answers).has(item))) throw new PatientError("That question is not on the screen. Reload the page.");
+  if (!onScreen(s, item)) throw new PatientError("That question is not on the screen. Reload the page.");
 }
 
-/** One tap. value null means "Prefer not to answer". */
-export function tap(s: Screening, item: string, value: number | null, at = new Date().toISOString()): void {
+/**
+ * One tap. value null means "Prefer not to answer". `sent`: the screen's own id for it. The screen sends an answer to
+ * item 9 again until it is saved, so the same id twice is one answer.
+ * Item 9 above "Not at all" is never refused. When the question is not open any more it does not count, but the flag is there.
+ */
+export function tap(s: Screening, item: string, value: number | null, at = new Date().toISOString(), sent?: string): void {
+  if (sent && [...s.answers, ...(s.uncounted ?? [])].some((a) => a.sent === sent)) return;
+  const valid = value === null || optionsFor(item).some((o) => o.value === value);
+  if (item === ITEM9 && value && valid && s.plan.instruments.includes("phq9") && (isClosed(s) || !onScreen(s, item))) {
+    s.uncounted = [...(s.uncounted ?? []), { id: randomUUID().slice(0, 8), item, value, at, sent }];
+    return;
+  }
   needOpen(s);
   needShown(s, item);
-  if (value !== null && !optionsFor(item).some((o) => o.value === value)) throw new PatientError("That is not one of the answers.");
+  if (!valid) throw new PatientError("That is not one of the answers.");
   const reply = s.typed.filter((t) => t.item === item).pop()?.reply;
-  s.answers.push({ id: randomUUID().slice(0, 8), item, value, at, ...(reply?.kind === "suggest" ? { suggested: reply.option } : {}) });
+  s.answers.push({ id: randomUUID().slice(0, 8), item, value, at, ...(sent ? { sent } : {}), ...(reply?.kind === "suggest" ? { suggested: reply.option } : {}) });
 }
 
 /** The question a text belongs to. An address that names no real question must not lose the words. */
@@ -78,9 +89,7 @@ export function addTyped(s: Screening, where: string, text: string, at = new Dat
   const grows = !behind && old?.draft && kept.includes(old.text) && !handled(s, old) && Boolean(old.late) === late ? old : undefined;
   const others = s.typed.filter((x) => x !== grows);
   const before = others[others.length - 1]?.text;
-  let matched = checkTyped(item, kept, before);
-  // "n" or "not at" on item 9, while the patient is still typing a plain no.
-  if (from.draft && item === ITEM9 && matched[0] === ON_ITEM9 && startsPlainNo(kept)) matched = [];
+  const matched = checkTyped(item, kept, before, from.draft);
   const t: TypedText = grows ?? { id: randomUUID().slice(0, 8), item, text: kept, at, matched: [], instruction: false, reader: "pending", ...(from.box ? { box: from.box } : {}) };
   // A match is never taken back.
   if (from.n !== undefined) t.n = from.n;

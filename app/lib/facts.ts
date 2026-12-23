@@ -76,12 +76,17 @@ export function buildFacts(s: Screening): Fact[] {
 
   for (const f of flagsOf(s)) {
     if (f.kind === "item9" && !out.some((x) => x.kind === "flag" && x.text.includes('above "Not at all"'))) {
+      const counted = s.answers.some((a) => a.item === ITEM9 && a.value);
+      if (!counted) {
+        out.push({ kind: "flag", instrument: "phq9", text: 'Urgent safety flag: PHQ-9 item 9 was above "Not at all" in an answer that is not in the score.', must: ["urgent safety flag", "PHQ-9 item 9", 'was above "Not at all"', "not in the score"] });
+        continue;
+      }
       const is = f.title.includes(" is above ") ? "is" : "was";
       out.push({ kind: "flag", instrument: "phq9", text: `Urgent safety flag: PHQ-9 item 9 ${is} above "Not at all".`, must: ["urgent safety flag", "PHQ-9 item 9", `${is} above "Not at all"`] });
     }
     if (f.kind === "item9_unanswered" && !out.some((x) => x.kind === "flag" && x.text.includes("has no answer"))) {
       const open = !results(s).some((r) => r.items.some((x) => x.item.id === ITEM9 && typeof x.value === "number"));
-      if (open) out.push({ kind: "flag", instrument: "phq9", text: "PHQ-9 item 9 has no answer, so a person has to ask it.", must: ["PHQ-9 item 9 has no answer", "a person has to ask"] });
+      if (open) out.push({ kind: "flag", instrument: "phq9", text: s.uncounted?.length ? "PHQ-9 item 9 has no answer in the score, so a person has to ask it." : "PHQ-9 item 9 has no answer, so a person has to ask it.", must: ["PHQ-9 item 9 has no answer", "a person has to ask"] });
     }
   }
   return out.map((f, i) => ({ ...f, id: `F${i + 1}` }));

@@ -10,6 +10,7 @@
   },
   "careTeam": "Your care team will read this. If you need help now, tell a staff member or call 988.",
   "notSaved": "Your words may not have been sent. If they are important, tell a staff member now.",
+  "answerNotSaved": "Your answer has not been saved yet. This page keeps trying. Please tell a staff member.",
   "lines": [
     { "label": "Call or text 988", "detail": "988 Suicide and Crisis Lifeline. Free, private, any time.", "href": "tel:988" },
     { "label": "Call 911", "detail": "If you or someone else is in danger right now.", "href": "tel:911" }

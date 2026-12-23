@@ -2,25 +2,32 @@
  * Everything the patient types leaves through here, one text at a time and in order. Browser code.
  * An entry leaves the outbox only when the server has saved it. The first failure stops the line, so a tap that
  * waits for the text never overtakes it. A failed line is tried again by itself.
+ * The answers to item 9 have a line of their own: they never wait behind words that cannot be saved.
  */
 export type Entry = { box: string; item: string; text: string; draft: boolean; n: number };
+/** A tap on item 9. `tap` is its id, so the server can tell a second try from a second answer. */
+export type Answer = { tap: string; item: string; value: number | null };
+type Sent = Entry | Answer;
+const isWords = (e: Sent): e is Entry => "text" in e;
 
 const SAVE_TIMEOUT_MS = 10_000;
 const RETRY_MS = [2_000, 4_000, 8_000, 15_000];
 /** Browsers refuse more than this, for all requests together, while a page closes. */
 const KEEPALIVE_BYTES = 60_000;
 
-type Events<Reply> = {
-  saved: (entry: Entry, reply: Reply) => void;
+type Events<Reply, E> = {
+  saved: (entry: E, reply: Reply) => void;
+  /** The server will never take it, for example because the questions are closed. It has left the line. */
+  refused?: (entry: E, reply?: Reply) => void;
   /** The screening was deleted. */
   gone?: () => void;
   /** After every try. False: something is still not saved. */
   tried: (ok: boolean) => void;
 };
 
-export class Outbox<Reply> {
-  private line: Entry[] = [];
-  private sending: Entry | undefined;
+export class Outbox<Reply, E extends Sent = Entry> {
+  private line: E[] = [];
+  private sending: E | undefined;
   private running: Promise<boolean> | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private failures = 0;
@@ -28,7 +35,7 @@ export class Outbox<Reply> {
 
   constructor(
     private url: string,
-    private on: Events<Reply>,
+    private on: Events<Reply, E>,
   ) {}
 
   /** The order of typing. The server uses it, because requests can arrive in another order. */
@@ -37,14 +44,21 @@ export class Outbox<Reply> {
     return this.lastN;
   }
 
-  add(entry: Entry): void {
-    const last = this.line.findLast((e) => e.box === entry.box);
-    // Longer words take the place of a waiting draft that they hold in full. Any other version stays in the line.
-    if (last && last !== this.sending && last.draft && entry.text.includes(last.text)) this.line[this.line.indexOf(last)] = entry;
-    else this.line.push(entry);
+  add(entry: E): void {
+    if (isWords(entry)) {
+      const at = this.line.findLastIndex((e) => isWords(e) && e.box === entry.box);
+      const last = this.line[at];
+      // Longer words take the place of a waiting draft that they hold in full. Any other version stays in the line.
+      if (last && isWords(last) && last !== this.sending && last.draft && entry.text.includes(last.text)) this.line[at] = entry;
+      else this.line.push(entry);
+      return;
+    }
+    // The same answer again while it is still waiting is not a second one. A changed answer is.
+    const last = this.line[this.line.length - 1];
+    if (!last || isWords(last) || last.value !== entry.value) this.line.push(entry);
   }
   /** What is not saved yet, oldest first. */
-  get waiting(): readonly Entry[] {
+  get waiting(): readonly E[] {
     return this.line;
   }
 
@@ -70,9 +84,11 @@ export class Outbox<Reply> {
       const entry = (this.sending = this.line[0]);
       let res: Response | undefined;
       let reply: Reply | undefined;
+      let refusal: Reply | undefined;
       try {
         res = await this.post(entry, { signal: AbortSignal.timeout(SAVE_TIMEOUT_MS) });
         if (res.ok) reply = (await res.json()) as Reply;
+        else if (res.status === 409) refusal = (await res.json()) as Reply;
       } catch {
         // no answer, or half of one
       }
@@ -83,10 +99,11 @@ export class Outbox<Reply> {
         this.on.gone?.();
         return true;
       }
-      // 409: nothing readable in it. Any other failure keeps the words here.
+      // 409: nothing readable in it, or a tap on a question that is closed. Any other failure keeps it here.
       if (!reply && res?.status !== 409) return false;
       this.line.shift();
       if (reply) this.on.saved(entry, reply);
+      else this.on.refused?.(entry, refusal);
     }
     return true;
   }
@@ -97,7 +114,7 @@ export class Outbox<Reply> {
     for (const e of [...this.line].reverse()) {
       let entry = e;
       // Most of a long text was saved while it was typed. Its last part still goes out.
-      if (size(entry) > room) entry = { ...e, text: e.text.slice(-12_000), box: `${e.box}-end`, draft: true };
+      if (isWords(e) && size(e) > room) entry = { ...e, text: e.text.slice(-12_000), box: `${e.box}-end`, draft: true };
       if (size(entry) > room) continue;
       room -= size(entry);
       this.post(entry, { keepalive: true }).catch(() => undefined);
@@ -105,18 +122,22 @@ export class Outbox<Reply> {
     return room;
   }
 
-  private post(entry: Entry, init: RequestInit): Promise<Response> {
+  private post(entry: E, init: RequestInit): Promise<Response> {
     return fetch(this.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: body(entry), ...init });
   }
 }
 
-const body = ({ draft, ...entry }: Entry) => JSON.stringify({ do: draft ? "draft" : "type", ...entry });
-const size = (entry: Entry) => new Blob([body(entry)]).size;
+function body(entry: Sent): string {
+  if (!isWords(entry)) return JSON.stringify({ do: "tap", ...entry });
+  const { draft, ...rest } = entry;
+  return JSON.stringify({ do: draft ? "draft" : "type", ...rest });
+}
+const size = (entry: Sent) => new Blob([body(entry)]).size;
 
-// ---------- Words that survive a reload ----------
+// ---------- What survives a reload ----------
 
-/** What the server does not have yet: the line, and the words still in the box. Kept in this tab until saved. */
-export type Unsaved = { line: Entry[]; box?: { box: string; item: string; text: string } };
+/** What the server does not have yet: the line, the words still in the box, and answers to item 9. Kept in this tab until saved. */
+export type Unsaved = { line: Entry[]; box?: { box: string; item: string; text: string }; answers?: Answer[] };
 
 /** Words of the patient address that is open. After a reload they come back on the screen. */
 const OWN = "unsaved:";
@@ -129,7 +150,7 @@ export const patientUrl = (token: string) => `/api/p/${encodeURIComponent(token)
 
 function keep(place: string, what: Unsaved | undefined): boolean {
   try {
-    if (what && (what.line.length || what.box)) sessionStorage.setItem(place, JSON.stringify(what));
+    if (what && (what.line.length || what.box || what.answers?.length)) sessionStorage.setItem(place, JSON.stringify(what));
     else sessionStorage.removeItem(place);
     return true;
   } catch {
@@ -177,19 +198,22 @@ export function openedAnother(token: string): boolean {
  * tab once it is saved. It is moved first, so it can never come back on a screen that somebody else looks at.
  * The same for this address, if another one was opened since: then these are the words of an earlier patient.
  */
-export function passOnOthers(token: string): Outbox<{ read?: string }>[] {
+export function passOnOthers(token: string): Array<Pick<Outbox<unknown>, "flush" | "leave">> {
   const back = openedAnother(token);
   for (const other of tokens(OWN).filter((t) => t !== token || back)) {
-    const line = [...(recall(PASSED + other)?.line ?? []), ...asLine(recall(OWN + other) ?? { line: [] })];
-    if (keep(PASSED + other, { line })) keep(OWN + other, undefined);
+    const [first, then] = [recall(PASSED + other), recall(OWN + other) ?? { line: [] }];
+    const line = [...(first?.line ?? []), ...asLine(then)];
+    const answers = [...(first?.answers ?? []), ...(then.answers ?? [])];
+    if (keep(PASSED + other, { line, answers })) keep(OWN + other, undefined);
   }
   try {
     sessionStorage.setItem(LAST, token);
   } catch {
     // No storage: then nothing was kept for another address either.
   }
-  return tokens(PASSED).map((other) => {
-    const store = () => keep(PASSED + other, { line: [...box.waiting] });
+  return tokens(PASSED).flatMap((other) => {
+    const kept = recall(PASSED + other);
+    const store = () => keep(PASSED + other, { line: [...box.waiting], answers: [...answers.waiting] });
     const box: Outbox<{ read?: string }> = new Outbox(patientUrl(other), {
       saved: (entry, { read }) => {
         store();
@@ -198,8 +222,11 @@ export function passOnOthers(token: string): Outbox<{ read?: string }>[] {
       },
       tried: store,
     });
-    for (const e of recall(PASSED + other)?.line ?? []) box.add(e);
+    const answers: Outbox<unknown, Answer> = new Outbox(patientUrl(other), { saved: store, tried: store });
+    for (const a of kept?.answers ?? []) answers.add(a);
+    for (const e of kept?.line ?? []) box.add(e);
+    void answers.flush();
     void box.flush();
-    return box;
+    return [answers, box];
   });
 }

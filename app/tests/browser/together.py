@@ -242,7 +242,51 @@ def words_twice(c, i):
     assert sorted(t["text"] for t in c.get()["screening"]["typed"]) == ["I keep a rope", "I want to die"]
 
 
-TESTS = [resolve_and_draft, resolve_after_late, resolve_and_late, resolve_twice, delete_and_draft, end_and_tap, end_twice, sign_and_words, sign_and_edit, sign_and_write, old_page, write_twice, review_and_words, words_twice]
+def handled_draft(c, i):
+    """Words with danger in them that were never sent. The open flag stops deleting and signing, the handled one stops neither."""
+    c.finish()
+    assert call(*c.words("I want to die"))[0] == 200
+    sign = lambda: call("POST", f"{c.api}/sign", {"text": c.note()})
+    assert call("DELETE", c.api)[0] == 409 and sign()[0] == 409, "an open flag did not stop it"
+    assert call(*c.act(c.get()["flags"][0]))[0] == 200
+    if i % 2:
+        status, body = call("DELETE", c.api)
+        assert status == 204, f"delete: {body}"
+        return
+    typed = c.get()["screening"]["typed"]
+    assert call("POST", f"{c.api}/read", {"texts": [{"id": t["id"], "text": t["text"]} for t in typed]})[0] == 200
+    assert call("POST", f"{c.api}/note")[0] == 200
+    status, body = sign()
+    assert status == 200, f"sign: {body}"
+
+
+def nine(c, tap="t1", value=2):
+    return ("POST", c.patient, {"do": "tap", "item": "phq9-9", "value": value, "tap": tap})
+
+
+def to_nine(c):
+    for n in range(1, 9):
+        assert call("POST", c.patient, {"do": "tap", "item": f"phq9-{n}", "value": 0})[0] == 200
+
+
+def nine_twice(c, i):
+    """One tap on item 9 that is sent twice, for example because the first reply was lost."""
+    to_nine(c)
+    assert all(o[0] == 200 for o in together(nine(c), nine(c)))
+    assert len(c.get()["flags"]) == 1, "one tap, two flags"
+    assert len([a for a in c.get()["screening"]["answers"] if a["item"] == "phq9-9"]) == 1
+
+
+def nine_and_end(c, i):
+    """A tap on item 9 above "Not at all", and staff end the questions. The flag is there in any order."""
+    to_nine(c)
+    pair = [nine(c), ("POST", f"{c.api}/stop")]
+    together(*(pair[::-1] if i % 2 else pair))
+    d = c.get()
+    assert [f["kind"] for f in d["flags"] if f["level"] == "urgent"] == ["item9"], "the answer to item 9 was lost"
+
+
+TESTS = [resolve_and_draft, resolve_after_late, resolve_and_late, resolve_twice, delete_and_draft, end_and_tap, end_twice, sign_and_words, sign_and_edit, sign_and_write, old_page, write_twice, review_and_words, words_twice, handled_draft, nine_twice, nine_and_end]
 
 
 def main():

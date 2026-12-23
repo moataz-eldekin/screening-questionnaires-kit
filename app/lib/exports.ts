@@ -153,7 +153,7 @@ export function toCsv(all: Screening[]): string {
       s.endedBy === "time" ? `${s.state} (24 hours over)` : s.state,
       phq ? `${phq.name} ${totalText(phq)}` : "",
       gad ? `${gad.name} ${totalText(gad)}` : "",
-      !phq ? "" : !nine ? (phq.total === null ? "Not reached" : "Not asked (PHQ-2 only)") : nine.value === undefined ? "Not reached" : nine.value === null ? "Prefer not to answer" : OPTIONS[nine.value].label,
+      !phq ? "" : !nine ? (phq.total === null ? "Not reached" : "Not asked (PHQ-2 only)") : nine.value === undefined ? (s.uncounted?.length ? `${optionLabel(nine.item.id, s.uncounted[s.uncounted.length - 1].value)} (not in the score)` : "Not reached") : nine.value === null ? "Prefer not to answer" : OPTIONS[nine.value].label,
       String(open.length),
       flags.map((f) => `${f.title}${f.quote ? `: "${f.quote}"` : ""}`).join("; "),
       entriesOf(s.typed).map((e) => typedLine(s, e)).join("; "),
