@@ -12,6 +12,8 @@ const KEEPALIVE_BYTES = 60_000;
 
 type Events<Reply> = {
   saved: (entry: Entry, reply: Reply) => void;
+  /** The screening was deleted. */
+  gone?: () => void;
   /** After every try. False: something is still not saved. */
   tried: (ok: boolean) => void;
 };
@@ -75,6 +77,12 @@ export class Outbox<Reply> {
         // no answer, or half of one
       }
       this.sending = undefined;
+      // 404: the screening was deleted, so there is no place for its words any more.
+      if (res?.status === 404) {
+        this.line = [];
+        this.on.gone?.();
+        return true;
+      }
       // 409: nothing readable in it. Any other failure keeps the words here.
       if (!reply && res?.status !== 409) return false;
       this.line.shift();

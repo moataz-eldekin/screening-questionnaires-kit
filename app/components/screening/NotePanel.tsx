@@ -38,7 +38,7 @@ export function NotePanel({ id, note, run, signed, canWrite, blockers, warnings,
   }
   const write = () => act("write", () => postJson(`/api/screenings/${id}/note`, {}));
   const save = async () => {
-    const r = await api<{ text: string; added: string[]; blockers: string[]; warnings: string[] }>(`/api/screenings/${id}/note`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const r = await api<{ text: string; added: string[]; blockers: string[]; warnings: string[] }>(`/api/screenings/${id}/note`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, seen: saved }) });
     setState(r);
     setAdded(r.added);
     setText(r.text);
@@ -98,7 +98,7 @@ export function NotePanel({ id, note, run, signed, canWrite, blockers, warnings,
             </p>
           ))}
           <div className="flex flex-wrap items-center gap-3">
-            <Button disabled={Boolean(busy) || text !== saved || now.blockers.length > 0} onClick={() => act("sign", () => postJson(`/api/screenings/${id}/sign`, {}))}>
+            <Button disabled={Boolean(busy) || text !== saved || now.blockers.length > 0} onClick={() => act("sign", () => postJson(`/api/screenings/${id}/sign`, { text: saved }))}>
               Sign the note
             </Button>
             <Button variant="secondary" disabled={Boolean(busy) || text === saved || !text.trim()} onClick={() => act("save", save)}>

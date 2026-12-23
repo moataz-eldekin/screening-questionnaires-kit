@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Two requests at the same moment. Whatever comes first, nobody may act on words they did not see, and nothing
+Two requests at the same moment, and requests from a page that is out of date. Whatever comes first, nobody may act on words they did not see, and nothing
 may be lost without an error.
 
   SULLY_API_KEY= SULLY_ACCOUNT_ID= npm run dev -- -p 3262     # demo mode, in another terminal
@@ -68,6 +68,13 @@ class Case:
     def get(self):
         return call("GET", self.api)[1]
 
+    def act(self, f, note="Talked in private."):
+        """An action on a flag, with the words that the page showed."""
+        return ("POST", f"{self.api}/resolve", {"flag": f["id"], "action": "talked", "note": note, "quote": f.get("quote"), "earlier": f.get("earlier")})
+
+    def note(self):
+        return self.get()["screening"]["note"]["text"]
+
     def finish(self):
         """All answered with "Not at all", closed, nothing typed, with a note."""
         for i in range(1, 10):
@@ -78,8 +85,8 @@ class Case:
 
 
 def open_words(d):
-    """The words of every flag without a recorded action."""
-    return [f.get("quote") for f in d["flags"] if not f.get("resolution")]
+    """The words of every flag without a recorded action, with the earlier ones under it."""
+    return [w for f in d["flags"] if not f.get("resolution") for w in [f.get("quote"), *(f.get("earlier") or [])]]
 
 
 def resolve_and_draft(c, i):
@@ -87,11 +94,39 @@ def resolve_and_draft(c, i):
     assert call(*c.words("I want to die"))[0] == 200
     f = c.get()["flags"][0]
     more = "I want to die tonight, " + str(i)
-    action, _ = together(("POST", f"{c.api}/resolve", {"flag": f["id"], "action": "talked", "note": "Talked in private.", "quote": f["quote"]}), c.words(more))
+    action, _ = together(c.act(f), c.words(more))
     d = c.get()
     assert more in open_words(d), f"the new words are covered by an action on the old ones ({action[0]})"
     assert action[0] in (200, 409), action
     assert (action[0] == 200) == any(f.get("resolution") for f in d["flags"]), "the reply says what was recorded"
+
+
+LATE = "I need to kill myself before he comes home"
+
+
+def late_version(c):
+    """Two versions of one box are saved. The one typed between them is still on its way."""
+    first, late, last = c.words("I will kill myself"), c.words(LATE), c.words("I plan to kill myself")
+    assert call(*first)[0] == call(*last)[0] == 200
+    return c.get()["flags"][0], late
+
+
+def resolve_after_late(c, i):
+    """An older version of the box arrived after the page was loaded. The newest words are the same."""
+    f, late = late_version(c)
+    assert call(*late)[0] == 200
+    assert call(*c.act(f))[0] == 409, "an action covers words that were not on the page"
+    now = c.get()["flags"][0]
+    assert now["quote"] == f["quote"] and LATE in now["earlier"] and not now.get("resolution")
+    assert call(*c.act(now))[0] == 200, "with the words on the page it counts"
+
+
+def resolve_and_late(c, i):
+    """An action, and an older version of the same box."""
+    f, late = late_version(c)
+    action, _ = together(c.act(f), late)
+    assert LATE in open_words(c.get()), f"the late words are covered by an action ({action[0]})"
+    assert action[0] in (200, 409), action
 
 
 def resolve_twice(c, i):
@@ -99,7 +134,7 @@ def resolve_twice(c, i):
     assert call(*c.words("I want to die"))[0] == 200
     f = c.get()["flags"][0]
     notes = ["First note here.", "Second note here."]
-    out = together(*[("POST", f"{c.api}/resolve", {"flag": f["id"], "action": "talked", "note": n, "quote": f["quote"]}) for n in notes])
+    out = together(*[c.act(f, n) for n in notes])
     assert sorted(o[0] for o in out) == [200, 409], [o[0] for o in out]
     assert c.get()["flags"][0]["resolution"]["note"] == notes[[o[0] for o in out].index(200)]
 
@@ -133,7 +168,7 @@ def end_twice(c, i):
 def sign_and_words(c, i):
     """The clinician signs, and words arrive."""
     c.finish()
-    signed, typed = together(("POST", f"{c.api}/sign"), c.words("I want to die"))
+    signed, typed = together(("POST", f"{c.api}/sign", {"text": c.note()}), c.words("I want to die"))
     d = c.get()
     assert typed[0] == 200 and open_words(d) == ["I want to die"], "the words have an open flag"
     assert bool(d["screening"].get("signed")) == (signed[0] == 200)
@@ -144,24 +179,38 @@ def sign_and_words(c, i):
 def sign_and_edit(c, i):
     """The clinician signs in one tab and saves an edit in another."""
     c.finish()
-    text = c.get()["screening"]["note"]["text"] + f"\nSlept well on day {i}."
-    signed, edited = together(("POST", f"{c.api}/sign"), ("PUT", f"{c.api}/note", {"text": text}))
+    seen = c.note()
+    text = seen + f"\nSlept well on day {i}."
+    signed, edited = together(("POST", f"{c.api}/sign", {"text": seen}), ("PUT", f"{c.api}/note", {"text": text, "seen": seen}))
     s = c.get()["screening"]
-    assert signed[0] == 200 and edited[0] in (200, 409), (signed[0], edited[0])
+    assert sorted([signed[0], edited[0]]) == [200, 409], (signed[0], edited[0])
+    assert bool(s.get("signed")) == (signed[0] == 200), "signed a text that was not on the page"
     assert (s["note"]["text"] == text) == (edited[0] == 200), f"the reply {edited[0]} does not say what was saved"
 
 
 def sign_and_write(c, i):
     """The clinician signs in one tab and lets the note be written again in another."""
     c.finish()
-    text = c.get()["screening"]["note"]["text"] + f"\nSlept well on day {i}."
-    assert call("PUT", f"{c.api}/note", {"text": text})[0] == 200
-    signed, written = together(("POST", f"{c.api}/sign"), ("POST", f"{c.api}/note"))
+    seen = c.note()
+    text = seen + f"\nSlept well on day {i}."
+    assert call("PUT", f"{c.api}/note", {"text": text, "seen": seen})[0] == 200
+    signed, written = together(("POST", f"{c.api}/sign", {"text": text}), ("POST", f"{c.api}/note"))
     s = c.get()["screening"]
-    assert signed[0] == 200 and written[0] in (200, 409), (signed[0], written[0])
+    assert sorted([signed[0], written[0]]) == [200, 409], (signed[0], written[0])
     assert s["noteRun"]["status"] == "done"
-    if written[0] == 409:
-        assert s["note"]["text"] == text, "a signed note was changed"
+    assert (s["note"]["text"] == text) == (signed[0] == 200) == bool(s.get("signed")), "signed a text that was not on the page"
+
+
+def old_page(c, i):
+    """The note was changed in another tab. The old page can not sign it, and can not save over it."""
+    c.finish()
+    seen = c.note()
+    text = seen + f"\nSlept well on day {i}."
+    assert call("PUT", f"{c.api}/note", {"text": text, "seen": seen})[0] == 200
+    assert call("PUT", f"{c.api}/note", {"text": seen + "\nAte well.", "seen": seen})[0] == 409, "saved over a note that was not on the page"
+    assert call("POST", f"{c.api}/sign", {"text": seen})[0] == 409, "signed a note that was not on the page"
+    assert c.note() == text and not c.get()["screening"].get("signed")
+    assert call("POST", f"{c.api}/sign", {"text": text})[0] == 200
 
 
 def write_twice(c, i):
@@ -193,7 +242,7 @@ def words_twice(c, i):
     assert sorted(t["text"] for t in c.get()["screening"]["typed"]) == ["I keep a rope", "I want to die"]
 
 
-TESTS = [resolve_and_draft, resolve_twice, delete_and_draft, end_and_tap, end_twice, sign_and_words, sign_and_edit, sign_and_write, write_twice, review_and_words, words_twice]
+TESTS = [resolve_and_draft, resolve_after_late, resolve_and_late, resolve_twice, delete_and_draft, end_and_tap, end_twice, sign_and_words, sign_and_edit, sign_and_write, old_page, write_twice, review_and_words, words_twice]
 
 
 def main():

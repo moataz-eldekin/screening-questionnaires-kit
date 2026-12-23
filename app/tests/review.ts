@@ -1,8 +1,12 @@
-/** The defects the AI review found (a separate Claude session, not a person), one block each. No Sully call, no key. */
+/**
+ * The defects the AI review (a separate Claude session, not a person) found in the scoring, flags and note, one
+ * block each. The ones on the patient screen and in the routes are in tests/browser/.
+ * No Sully call, no key.
+ */
 import { copyOfNote, checkNote, keepSafetyLines, signBlockers, writeNote } from "../lib/note";
 import { toCsv, toFhir, toText } from "../lib/exports";
 import { basisOf, buildFacts, codeSentences } from "../lib/facts";
-import { flagsOf, openFlags } from "../lib/flags";
+import { flagsOf, openFlags, sameWords } from "../lib/flags";
 import { currentItem, results } from "../lib/flow";
 import { DIFFICULTY, LOINC_NOTICE } from "../lib/instruments";
 import { addTyped, applyReading, calmDone, closeExpired, finish, patientView, readTyped, startReading, stop, tap } from "../lib/patient";
@@ -350,6 +354,26 @@ async function main() {
     ok(kinds(s).includes("text:urgent"), "and still raises its flag");
     const sent = put("I feel low and tired", false, 3);
     same([put("I feel low and tired", false, 3).id, sent.draft], [sent.id, undefined], "sent twice");
+  }
+
+  // An older version of a box that arrives late: the flag shows the same newest words, with other words under them.
+  {
+    const s = make();
+    const put = (text: string, n: number) => addTyped(s, "phq9-1", text, undefined, { box: "b", draft: true, n });
+    put("I will kill myself", 1);
+    put("I plan to kill myself", 3);
+    const [page] = flagsOf(s);
+    ok(sameWords(page, page) && sameWords(page, JSON.parse(JSON.stringify(page))), "the words on the page");
+    put("I need to kill myself before he comes home", 2);
+    const [now] = flagsOf(s);
+    same([now.id, now.quote], [page.id, page.quote], "a late version keeps the flag and its newest words");
+    ok(now.earlier?.includes("I need to kill myself before he comes home"), "the late words are under the flag");
+    ok(!sameWords(now, page), "an action may not cover the late words");
+    ok(!sameWords(now, { quote: now.quote }) && !sameWords(now, {}), "nor without the earlier words");
+    ok(sameWords(now, now), "with all words on the page it counts");
+    const nine = eight();
+    tap(nine, "phq9-9", 1);
+    ok(sameWords(flagsOf(nine)[0], {}), "a tapped answer has no words to compare");
   }
 
   // Third pass. The message names the word.

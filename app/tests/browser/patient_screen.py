@@ -93,7 +93,7 @@ class Case:
         return self.page.evaluate("() => JSON.stringify(Object.entries(sessionStorage).filter(([k]) => k !== 'last-address'))")
 
     def nothing_stored(self):
-        self.page.wait_for_function("() => Object.keys(sessionStorage).every((k) => k === 'last-address')")
+        self.page.wait_for_function("() => Object.keys(sessionStorage).every((k) => k === 'last-address')", timeout=20000)
 
     def reopen(self):
         self.page.goto(A.base + self.path)
@@ -597,6 +597,32 @@ def shared_tablet_kept_page(c):
     c.nothing_stored()
 
 
+def deleted_screening(c):
+    """Staff delete the screening while words are not saved. They leave the tab, and the page says that it is closed."""
+    fail = {"on": True}
+    path = next_patient(c, fail)
+    c.type(KEY)
+    c.sees(NOT_SENT)
+    assert c.staff.delete(f"{A.base}/api/screenings/{c.id}").status == 204
+    fail["on"] = False
+    c.sees("This page is closed", timeout=12000)
+    c.nothing_stored()
+    assert KEY not in c.page.inner_text("body") and not c.page.is_visible(f"text={NOT_SENT}")
+    # The same for words that wait in the tab of the next patient.
+    c.id, c.path = Case.start(c.staff)
+    fail["on"] = True
+    c.page.goto(A.base + c.path)
+    c.page.click("text=Start")
+    c.question(1)
+    c.type(KEY)
+    c.page.goto(A.base + path)
+    c.sees("A few questions")
+    assert KEY in c.stored() and c.staff.delete(f"{A.base}/api/screenings/{c.id}").status == 204
+    fail["on"] = False
+    c.nothing_stored()
+    clean(c)
+
+
 def question_shown(c):
     """M1's question about how often is on the screen: the app writes that down. Not before."""
 
@@ -632,7 +658,7 @@ def leave_page(c):
     c.wait_texts([(text, False)])
 
 
-TESTS = [back, change_while_saving, change_while_reading, tap_before_send, tap_before_reply, notice_before_tap_reply, stop_with_words, continue_with_words, stop_here_with_words, late_calm_false, alarm_after_continue, m1_down, failed_send, lost_reply, abandoned_box, offline_draft, failed_draft_then_close, failed_draft_tries_again, reload_with_words, closed_while_typing, closed_before_tap, closed_not_saved, shared_tablet, shared_tablet_back, shared_tablet_kept_page, question_shown, close_tab, leave_page]
+TESTS = [back, change_while_saving, change_while_reading, tap_before_send, tap_before_reply, notice_before_tap_reply, stop_with_words, continue_with_words, stop_here_with_words, late_calm_false, alarm_after_continue, m1_down, failed_send, lost_reply, abandoned_box, offline_draft, failed_draft_then_close, failed_draft_tries_again, reload_with_words, closed_while_typing, closed_before_tap, closed_not_saved, shared_tablet, shared_tablet_back, shared_tablet_kept_page, deleted_screening, question_shown, close_tab, leave_page]
 
 
 def main():

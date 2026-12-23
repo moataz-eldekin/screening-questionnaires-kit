@@ -16,7 +16,7 @@ Log in as `dr.rivera@example.com` / `change-me`. The admin is `admin@example.com
 npm test
 ```
 
-Offline, no keys, no cost. `tests/review.ts` holds the defects the AI review found. `tests/claims.ts` lists every fixed sentence that says something happened, with its stored record.
+Offline, no keys, no cost. `tests/review.ts` holds the defects the AI review found in the scoring, flags and note. The others are in the two browser test files below. `tests/claims.ts` lists every fixed sentence that says something happened, with its stored record.
 
 The patient screen in a real browser, with slow, late and failed replies. No keys, no cost, about 5 minutes:
 

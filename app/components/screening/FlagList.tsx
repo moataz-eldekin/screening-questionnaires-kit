@@ -97,7 +97,7 @@ function FlagRow({ id, flag, mark, canWrite, dark = false }: { id: string; flag:
     setBusy(true);
     setError("");
     try {
-      await postJson(`/api/screenings/${id}/resolve`, { flag: flag.id, action, note, quote: flag.quote });
+      await postJson(`/api/screenings/${id}/resolve`, { flag: flag.id, action, note, quote: flag.quote, earlier: flag.earlier });
       router.refresh();
     } catch (err) {
       setError(asAppError(err).message);

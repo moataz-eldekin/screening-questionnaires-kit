@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireScreeningAccess } from "@/lib/auth";
-import { flagsOf } from "@/lib/flags";
+import { flagsOf, sameWords } from "@/lib/flags";
 import { readJsonBody, refusal } from "@/lib/http";
 import { Refused } from "@/lib/refused";
 import { updateScreening } from "@/lib/store";
@@ -14,7 +14,7 @@ const ALLOWED: Record<string, ResolutionAction[]> = {
   unread_text: ["read_no_concern", "talked", "assessed", "handed_over", "emergency"],
 };
 
-/** POST {flag, action, note, quote}: the clinician records what they did. The flag stays on the page, marked as handled. */
+/** POST {flag, action, note, quote, earlier}: the clinician records what they did. `quote` and `earlier` are the words on their page. The flag stays on the page, marked as handled. */
 export async function POST(request: Request, { params }: RouteContext<"/api/screenings/[id]/resolve">) {
   const access = await requireScreeningAccess((await params).id, true);
   if (access instanceof NextResponse) return access;
@@ -27,7 +27,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/scre
       const flag = flagsOf(s).find((f) => f.id === body?.flag);
       if (!flag) throw new Refused({ title: "Not found", message: "That flag does not exist." }, 404);
       if (flag.resolution) throw new Refused({ title: "Already recorded", message: "An action is already recorded for this flag." });
-      if (flag.quote !== undefined && body?.quote !== flag.quote) throw new Refused({ title: "New words", message: "The words of this flag are not the ones on your page any more. Read them, then record what you did." });
+      if (!sameWords(flag, { quote: body?.quote, earlier: body?.earlier })) throw new Refused({ title: "New words", message: "The words of this flag are not the ones on your page any more. Read them, then record what you did." });
       if (!ALLOWED[flag.kind].includes(action)) throw new Refused({ title: "Action", message: "Pick what you did." }, 400);
       if (note.length < 5 || note.length > 2_000) throw new Refused({ title: "Note", message: "Write one line about what you did (at least 5 characters)." }, 400);
       s.resolutions[flag.id] = { action, note, by: `${access.user.name}, ${s.provider.credentials}`, at: new Date().toISOString() };

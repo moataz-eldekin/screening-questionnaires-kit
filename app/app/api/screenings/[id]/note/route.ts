@@ -48,11 +48,12 @@ export async function POST(_request: Request, { params }: Context) {
   return used ? NextResponse.json({ ok: true }) : errorResponse({ title: "Signed", message: "This note is signed." }, 409);
 }
 
-/** PUT {text}: the clinician's edits. Item 9 and flag lines that were changed or taken out are put back. */
+/** PUT {text, seen}: the clinician's edits of the note on their page, `seen`. Item 9 and flag lines that were changed or taken out are put back. */
 export async function PUT(request: Request, { params }: Context) {
   const access = await requireScreeningAccess((await params).id, true);
   if (access instanceof NextResponse) return access;
-  const text = String((await readJsonBody(request))?.text ?? "").trim();
+  const body = await readJsonBody(request);
+  const text = String(body?.text ?? "").trim();
   if (!text || text.length > 20_000) return errorResponse({ title: "Note", message: "The note is empty or too long." });
   let kept = { text, added: [] as string[] };
   let s: Screening;
@@ -60,6 +61,7 @@ export async function PUT(request: Request, { params }: Context) {
     s = await updateScreening(access.screening.id, (x) => {
       if (x.signed) throw new Refused({ title: "Cannot save", message: "This note is signed." });
       if (!x.note) throw new Refused({ title: "Cannot save", message: "There is no note yet." });
+      if (x.note.text !== body?.seen) throw new Refused({ title: "Another note", message: "The note is not the one on your page any more. Reload the page and read it, then try again." });
       kept = keepSafetyLines(x.note, text);
       x.note = { ...x.note, text: kept.text, edited: kept.text !== x.note.text || x.note.edited };
     });

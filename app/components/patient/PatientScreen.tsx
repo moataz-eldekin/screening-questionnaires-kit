@@ -114,7 +114,7 @@ export function PatientScreen({ token, clinic, first }: Props) {
   }, [question, q, url]);
 
   function line(): Outbox<Reply> {
-    outbox.current ??= new Outbox<Reply>(url, { saved, tried: report });
+    outbox.current ??= new Outbox<Reply>(url, { saved, gone, tried: report });
     return outbox.current;
   }
   /** What the server does not have yet stays in this tab until it is saved, also when the questions are closed. */
@@ -236,6 +236,11 @@ export function PatientScreen({ token, clinic, first }: Props) {
     persist();
     take(reply.view, { move: false });
     if (reply.read) void read(entry.item, reply.read);
+  }
+  /** Staff deleted the screening. The words leave this tab, and the page says that it is closed. */
+  function gone() {
+    clearBox();
+    show({ ...shown.current, state: "closed", question: undefined, review: false });
   }
   async function read(item: string, id: string) {
     const n = seq.current;

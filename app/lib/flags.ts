@@ -104,6 +104,14 @@ function item9Due(s: Live): boolean {
   return needsFull(s, "phq9") || ["phq9-1", "phq9-2"].some((id) => !s.answers.some((a) => a.item === id));
 }
 
+/**
+ * The words of a flag are still the ones on the clinician's page: the newest, and every earlier version under
+ * them. An older version that arrives late changes only the second.
+ */
+export function sameWords(flag: SafetyFlag, seen: { quote?: unknown; earlier?: unknown }): boolean {
+  return flag.quote === undefined || JSON.stringify([flag.quote, flag.earlier ?? []]) === JSON.stringify([seen.quote, seen.earlier ?? []]);
+}
+
 export function openFlags(s: Live, now = Date.now()): SafetyFlag[] {
   return flagsOf(s, now).filter((f) => !f.resolution);
 }
