@@ -24,7 +24,7 @@ export function MarkRead({ id, texts }: { id: string; texts: string[] }) {
       <Button variant="secondary" size="sm" disabled={busy} onClick={mark}>
         I have read all of this
       </Button>
-      <span className="text-[14px] text-graphite">Needed before you can sign. It does not close a flag.</span>
+      <span className="text-[14px] text-graphite">Also the earlier words under each text. Needed before you can sign. It does not close a flag.</span>
       {error ? <span role="alert" className="font-medium">{error}</span> : null}
     </div>
   );

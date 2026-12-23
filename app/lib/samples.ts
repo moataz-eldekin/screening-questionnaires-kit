@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { TEST_DATA_DIR } from "./config";
 import { currentItem } from "./flow";
-import { addTyped, applyReading, calmDone, finish, readTyped, stop, tap, type Ask } from "./patient";
+import { addTyped, applyReading, calmDone, finish, readTyped, startReading, stop, tap, type Ask } from "./patient";
 import type { EarlierScore, Plan, Screening } from "./types";
 
 /**
@@ -58,7 +58,7 @@ export async function playSample(s: Screening, session: SampleSession, ask: Ask)
     else if (!item) throw new Error(`${session.slug}: a step is left but every question is answered`);
     else if ("type" in step) {
       const t = addTyped(s, item, step.type);
-      if (t.reader === "pending") applyReading(s, t.id, await readTyped(s, t, ask));
+      if (startReading(s, t.id)) applyReading(s, t.id, await readTyped(s, t, ask));
       calmDone(s);
     } else {
       tap(s, item, value(step.tap));

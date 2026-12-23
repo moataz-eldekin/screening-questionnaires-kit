@@ -8,6 +8,8 @@
 - Never refuse, cut or lose typed text, also after the end. `addTyped` saves it and runs the word list before anything else.
 - In the browser every typed word goes through `lib/outbox.ts`: before a tap, Back, Stop or Continue, as a draft while the patient types, and when the page closes. Empty the box only when the server has saved exactly what is in it.
 - Every reply to the patient screen goes through `take`. Only the answer to Continue or Stop here may close the help screen. After a change there run `npm run test:browser`.
+- Texts of one box are versions of one entry (`entriesOf`). Show the latest words, keep the earlier ones, and look for flags in all of them.
+- A sentence that says something happened needs a stored record. Add it to `tests/claims.ts`, with the record and without it. The test fails for a sentence that is not listed.
 - A text that came after the end (`late`) never changes the questionnaire.
 - Never ask M1 about text typed on item 9. Anything but a plain no is urgent.
 - Never strip a sign you cannot read (an emoji, another alphabet) before a check that can clear a text. If a check cannot read it, it is not clear.

@@ -32,7 +32,7 @@ export function PatientAccess({ id, path, canWrite, started }: { id: string; pat
   if (!canWrite) return null;
   return (
     <section className="flex flex-col gap-4 rounded-[16px] bg-cream p-6 md:p-8">
-      <h2 className="text-[20px] font-medium">{started ? "The patient is answering" : "Hand over the patient screen"}</h2>
+      <h2 className="text-[20px] font-medium">{started ? "The patient has started" : "Hand over the patient screen"}</h2>
       <p className="max-w-3xl">
         Stay close to the patient while they answer. This app alerts nobody by itself and must not be used unattended. The address works for 24 hours, on any device that can reach this app, and closes when the questions end. If the patient stops halfway, open it again and it goes on from the same question.
       </p>

@@ -2,13 +2,13 @@ import { notFound } from "next/navigation";
 import { PrintBar } from "@/components/screening/PrintBar";
 import { canView, requirePageUser } from "@/lib/auth";
 import { getClinic } from "@/lib/clinic";
-import { ACTIONS, toText } from "@/lib/exports";
+import { ACTIONS, earlierLines, toText } from "@/lib/exports";
 import { flagsOf } from "@/lib/flags";
 import { difficulty, results } from "@/lib/flow";
 import { formatDate, longDay } from "@/lib/format";
 import { itemName, NOT_ENDORSED, NOTICE, optionLabel } from "@/lib/instruments";
 import { getScreening } from "@/lib/store";
-import { reviewMark } from "@/lib/typed";
+import { entriesOf, reviewMark } from "@/lib/typed";
 
 export default async function PrintPage({ params }: PageProps<"/print/[id]">) {
   const user = await requirePageUser();
@@ -72,10 +72,15 @@ export default async function PrintPage({ params }: PageProps<"/print/[id]">) {
       {s.typed.length ? (
         <section>
           <h2 className="mb-1 text-[16px] font-semibold">What the patient typed, word for word</h2>
-          {s.typed.map((t) => (
-            <p key={t.id} className="mt-1 whitespace-pre-wrap">
-              {itemName(t.item)}: &quot;{t.text}&quot; <span className="font-medium">({reviewMark(s, t)})</span>
-            </p>
+          {entriesOf(s.typed).map((e) => (
+            <div key={e.last.id} className="mt-1 whitespace-pre-wrap">
+              <p>
+                {itemName(e.last.item)}: &quot;{e.last.text}&quot; <span className="font-medium">({reviewMark(s, e.last)})</span>
+              </p>
+              {earlierLines(s, e).map((l, i) => (
+                <p key={i} className="pl-4 text-graphite">{l}</p>
+              ))}
+            </div>
           ))}
         </section>
       ) : null}

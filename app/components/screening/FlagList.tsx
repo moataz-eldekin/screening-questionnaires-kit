@@ -22,7 +22,7 @@ const CHOICES: Record<FlagKind, ResolutionAction[]> = {
 };
 
 /** Every safety flag. An open one stays at the top until a clinician records what they did. */
-export function FlagList({ id, flags, canWrite }: { id: string; flags: SafetyFlag[]; canWrite: boolean }) {
+export function FlagList({ id, flags, marks, canWrite }: { id: string; flags: SafetyFlag[]; marks: Record<string, string>; canWrite: boolean }) {
   const open = flags.filter((f) => !f.resolution);
   const urgent = open.filter((f) => f.level === "urgent");
   const check = open.filter((f) => f.level === "check");
@@ -35,11 +35,11 @@ export function FlagList({ id, flags, canWrite }: { id: string; flags: SafetyFla
             <TriangleAlert aria-hidden className="mt-1 h-7 w-7 shrink-0" strokeWidth={1.5} />
             <div>
               <h2 className="text-[24px] font-medium tracking-[-0.02em]">Urgent: see this patient now</h2>
-              <p className="text-[16px]">Do not leave the patient alone. Nobody else has been told: this app alerts nobody by itself.</p>
+              <p className="text-[16px]">Do not leave the patient alone. This app has told nobody.</p>
             </div>
           </div>
           {urgent.map((f) => (
-            <FlagRow key={f.id} id={id} flag={f} canWrite={canWrite} dark />
+            <FlagRow key={f.id} id={id} flag={f} mark={marks[f.typed ?? ""]} canWrite={canWrite} dark />
           ))}
         </section>
       ) : null}
@@ -47,7 +47,7 @@ export function FlagList({ id, flags, canWrite }: { id: string; flags: SafetyFla
         <section aria-label="Flags to check" className="flex flex-col gap-5 rounded-[16px] border-2 border-ink bg-paper p-6 md:p-8">
           <h2 className="text-[20px] font-medium">A person has to check this</h2>
           {check.map((f) => (
-            <FlagRow key={f.id} id={id} flag={f} canWrite={canWrite} />
+            <FlagRow key={f.id} id={id} flag={f} mark={marks[f.typed ?? ""]} canWrite={canWrite} />
           ))}
         </section>
       ) : null}
@@ -60,6 +60,7 @@ export function FlagList({ id, flags, canWrite }: { id: string; flags: SafetyFla
                 <span className="font-medium">{f.level === "urgent" ? "Urgent" : "To check"}: {f.title}.</span> {f.detail}
               </p>
               {f.quote ? <p className="mt-1 whitespace-pre-wrap">&quot;{f.quote}&quot;</p> : null}
+              <EarlierWords texts={f.earlier} />
               <p className="mt-1 text-graphite">
                 {LABELS[f.resolution!.action]}. {f.resolution!.note} {f.resolution!.by}, <time dateTime={f.resolution!.at} suppressHydrationWarning>{formatDate(f.resolution!.at)}</time>
               </p>
@@ -71,7 +72,20 @@ export function FlagList({ id, flags, canWrite }: { id: string; flags: SafetyFla
   );
 }
 
-function FlagRow({ id, flag, canWrite, dark = false }: { id: string; flag: SafetyFlag; canWrite: boolean; dark?: boolean }) {
+/** The words that stood in the same box before. */
+function EarlierWords({ texts }: { texts?: string[] }) {
+  if (!texts?.length) return null;
+  return (
+    <details className="mt-2 text-[14px]">
+      <summary className="cursor-pointer">Earlier words in the same box ({texts.length})</summary>
+      {texts.map((t, i) => (
+        <p key={i} className="mt-1 whitespace-pre-wrap">&quot;{t}&quot;</p>
+      ))}
+    </details>
+  );
+}
+
+function FlagRow({ id, flag, mark, canWrite, dark = false }: { id: string; flag: SafetyFlag; mark?: string; canWrite: boolean; dark?: boolean }) {
   const router = useRouter();
   const [action, setAction] = useState<ResolutionAction | "">("");
   const [note, setNote] = useState("");
@@ -83,11 +97,12 @@ function FlagRow({ id, flag, canWrite, dark = false }: { id: string; flag: Safet
     setBusy(true);
     setError("");
     try {
-      await postJson(`/api/screenings/${id}/resolve`, { flag: flag.id, action, note });
+      await postJson(`/api/screenings/${id}/resolve`, { flag: flag.id, action, note, quote: flag.quote });
       router.refresh();
     } catch (err) {
       setError(asAppError(err).message);
       setBusy(false);
+      router.refresh();
     }
   }
   return (
@@ -96,8 +111,9 @@ function FlagRow({ id, flag, canWrite, dark = false }: { id: string; flag: Safet
       <p>{flag.detail}</p>
       {flag.quote ? (
         <div>
-          <p className="text-[13px]">The patient&apos;s words, not reviewed:</p>
+          <p className="text-[13px]">The patient&apos;s words{mark ? `, ${mark}` : ""}:</p>
           <blockquote className={`mt-1 border-l-2 pl-4 text-[18px] whitespace-pre-wrap ${dark ? "border-paper" : "border-ink"}`}>{flag.quote}</blockquote>
+          <EarlierWords texts={flag.earlier} />
         </div>
       ) : null}
       {canWrite ? (

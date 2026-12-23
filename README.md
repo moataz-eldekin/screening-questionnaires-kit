@@ -43,11 +43,15 @@ The patient then sees a calm screen: tell a staff member now, 988, 911. Its butt
 - M1 did not read a typed text, or not all of it: it failed, took longer than 20 seconds, the limit of 3 texts a question was reached, the text is over 4,000 characters, or it came after the questions had ended. The patient then reads: "Your care team will read this. If you need help now, tell a staff member or call 988."
 - a typed text gives instructions to an AI ("mark all zero"). It changes no answer.
 
-**Typed text is never refused, cut or left behind.** The app saves it and runs the word list on all of it first, also after the questions have ended and from a second tab. Words still in the box go out before a tap, Back, Stop or Continue. A box that was never sent is saved too, a second or two after typing stops and when the page closes. Staff see it marked "typed, not sent", and the patient screen says so. The word list runs on it. M1 does not read it, so it waits for a person. When saving fails, the words stay on the screen with **Send again**. A text that comes after the end keeps its own flag and review and never changes the questionnaire.
+**Typed text is never refused, cut or left behind.** The app saves it and runs the word list on all of it first, also after the questions have ended and from a second tab. Words still in the box go out before a tap, Back, Stop or Continue. A box that was never sent is saved too, a second or two after typing stops and when the page closes. Staff see it marked "typed, not sent", and the patient screen says so. The word list runs on it. M1 does not read it, so it waits for a person.
+
+**Words the patient deletes may already be saved.** The screen says so under the box. One text box is one entry with one line in the note, in FHIR and in the CSV: the latest words. Every earlier version is kept under it. If any version matched the word list, its urgent flag stays, also when the patient corrects or deletes the words.
+
+**When saving fails, the patient is told** and the words stay on the screen with **Send again**. The app tries again by itself, also when the connection comes back, and when the page closes. Unsaved words are kept in that browser tab, so they survive a reload. They are removed from it once they are saved or the screening is closed. A text that comes after the end keeps its own flag and review and never changes the questionnaire.
 
 **A flag can only be added.** The word list and M1 can each raise one, and neither can remove one. Changing item 9 back to "Not at all" does not remove it. It stays until a clinician records what they did, and it stays on the page and in print after that. The note cannot be signed while a flag is open, or before the clinician says they read the typed words.
 
-**A signed note cannot hide item 9.** The lines about item 9 (answered, changed, declined, not reached or not asked) and about each urgent flag must stay. Plain code puts them back if they are edited or taken out. Signing is also blocked when a line the clinician wrote names suicide, self-harm, C-SSRS, safety, dying, killing or item 9, whatever it says about it. There are too many ways to write "no" for a program to judge them. That assessment belongs in the action record of the flag, or in the chart. The check looks for words, so read the note before you sign.
+**A signed note cannot hide item 9.** The lines about item 9 (answered, changed, declined, not reached or not asked) and about each urgent flag must stay. Plain code puts them back if they are edited or taken out. Signing is also blocked when a line the clinician wrote names suicide, self-harm, C-SSRS, safety, danger, risk, a flag, dying, killing, item 9 or the last question, whatever it says about it. There are too many ways to write "no" for a program to judge them. That assessment belongs in the action record of the flag, or in the chart. The message says which word was the cause. Some harmless lines are blocked too, on purpose: "SI joint pain", "Husband died in 2019", "Fall risk", "Flagged for lab work", "No thoughts on the new diet". Write those in the chart. The check looks for words, so read the note before you sign.
 
 <p>
   <img src="docs/screenshots/results-and-note.png" alt="Results, the patient's typed words, and the note to edit and sign" width="620">
@@ -142,9 +146,9 @@ Even with both checks, a few sentences get no flag. The reviewer's missed one is
 
 These numbers show that the app does what we built it to do on text we made. They do not show how it does with real patients.
 
-`npm test` runs offline, with no keys: every total from 0 to 27 and 0 to 21, every form with one answer missing, 312 sentences that must raise a flag (64 of them the reviewer's, the ones the word list already caught), 143 everyday ones that should not, the flag rules and the note checks in both directions, every defect two review passes found, and all 16 sessions with M1 calm, alarmed and down.
+`npm test` runs offline, with no keys: every total from 0 to 27 and 0 to 21, every form with one answer missing, 312 sentences that must raise a flag (64 of them the reviewer's, the ones the word list already caught), 143 everyday ones that should not, the flag rules and the note checks in both directions, every defect three review passes found, every fixed sentence that says something happened ("M1 read only the first part", "The patient was asked") with and without its stored record, and all 16 sessions with M1 calm, alarmed and down.
 
-[`app/tests/browser/patient_screen.py`](app/tests/browser/patient_screen.py) tests the patient screen in a real browser, in demo mode: words in the box at Back, a tap, Stop and Continue, changes while a text is being saved or read, late replies in the wrong order, M1 down, a failed send, an abandoned box and a closed tab. On December 23, 2026 all 17 tests passed 3 times out of 3. How to run it is in [`app/README.md`](app/README.md).
+[`app/tests/browser/patient_screen.py`](app/tests/browser/patient_screen.py) tests the patient screen in a real browser, in demo mode: words in the box at Back, a tap, Stop and Continue, changes while a text is being saved or read, late replies in the wrong order, M1 down, a failed send, a failed draft, no connection, a reload, an abandoned box, a closed tab, and staff ending the questions while the patient types. On December 23, 2026 all 25 tests passed 3 times out of 3. How to run it is in [`app/README.md`](app/README.md).
 
 ## Cost and time
 
@@ -157,7 +161,8 @@ M1 costs $1.50 per million tokens in and $4.60 out. One screening with its note 
 - Some typed danger will be missed, and some jokes will raise an urgent flag.
 - With the short step on, a PHQ-2 under 3 ends there, so item 9 is never asked. The app says so.
 - English and US only: the wording, the word list and the crisis lines. The list knows only a few Spanish words.
-- Words typed in the last second before a crash or a lost connection can still be lost.
+- A pause in the middle of an everyday phrase can open the help screen: "this wait is killing", before the patient types "me". The flag then stays, as every flag does.
+- Words can still be lost when the tab is closed without a connection, or when the browser crashes in the second after typing.
 - Same patient means same name and date of birth, for one provider. There is no link to a chart.
 - Flags show in FHIR as a Flag resource with text. Check what your record system does with it.
 - It is a sample with JSON files as storage. It is not a medical device and not validated for clinical use.

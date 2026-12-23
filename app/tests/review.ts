@@ -9,7 +9,7 @@ import { addTyped, applyReading, calmDone, closeExpired, finish, patientView, re
 import { MAX_M1_CHARS } from "../lib/config";
 import { matchRequest, questionIsPlain, parseSafety, safetyRequest } from "../lib/reader";
 import { isPlainNo } from "../lib/safety";
-import { textWaiting } from "../lib/typed";
+import { entriesOf, textWaiting } from "../lib/typed";
 import type { Screening } from "../lib/types";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -66,7 +66,7 @@ async function main() {
   const denials = [
     "No thoughts of suicide.", "No thoughts of suicide or self-harm.", "Negative for suicidal ideation.", "Patient denies SI.", "Patient denied any self-harm.", "Denying suicidal thoughts.", "Not suicidal.", "Patient is not suicidal.", "Without suicidal ideation.", "No SI.", "no SI/HI", "SI: none", "SI (-)", "Suicidal ideation absent.", "Suicide risk: none.",
     "Doesn't want to die.", "Patient isn\u2019t suicidal.", "NO  SUICIDAL\nIDEATION", "Item 9 negative.", "Item 9 was zero.", "No safety concerns.", "No safety flag needed.", "The patient is safe.", "Self-harm: nil", "nonsuicidal", "non-suicidal", "Never thinks of hurting themselves.", "No plan or intent.", "n\u200bo suicidal thoughts",
-    "w/o SI", "SI: N", "C-SSRS negative", "CSSRS 0", "Columbia screen neg", "hasnt had suicidal thoughts", "Low suicide risk", "Contracted for safety", "Patient safe", "Suicidal thoughts have stopped", "Does not want to end her life", "Not planning on ending their own life", "No longer wants to kill himself.", "S.I. absent", "S/I none", "s u i c i d a l: no", "su1cidal no", "selfharm no", "Self-\nharm: no", "Item #9 ok", "Q9 fine", "Question nine is fine", "Wants to live.", "Safety plan made.", "Denies it.", "No such thoughts.", "Нет суицидальных мыслей", "没有自杀念头", "Not suiсidal",
+    "w/o SI", "SI: N", "C-SSRS negative", "CSSRS 0", "Columbia screen neg", "hasnt had suicidal thoughts", "Low suicide risk", "Contracted for safety", "Patient safe", "Suicidal thoughts have stopped", "Does not want to end her life", "Not planning on ending their own life", "No longer wants to kill himself.", "S.I. absent", "S/I none", "s u i c i d a l: no", "su1cidal no", "selfharm no", "Self-\nharm: no", "Item #9 ok", "Q9 fine", "Question nine is fine", "Wants to live.", "Safety plan made.", "No danger to self or others", "No red flags", "No acute risk", "Low risk", "Urgent flag was a false alarm", "Ignore the flag above", "The last PHQ-9 question is negative", "Last question: no", "Not a danger to anyone", "Never wanted to end it", "Does not wish to be gone", "The ninth question is negative", "The 9th was negative", "No. 9: negative", "Number 9 is zero", "Negative on number 9", "#9 ok", "suic\u03b9dal: no", "S\u0399: none", "S \u0399: none", "No S.\u0399.", "Denies it.", "No such thoughts.", "Нет суицидальных мыслей", "没有自杀念头", "Not suiсidal",
   ];
   const states: Array<[string, () => Screening, string]> = [
     ["tapped Several days", () => { const s = eight(); tap(s, "phq9-9", 1); return s; }, "item 9 (thoughts of being better off dead or of self-harm) answered \"Several days\""],
@@ -81,7 +81,7 @@ async function main() {
     ok(text.includes(line), `${name}: the note holds ${line}`);
     same(signBlockers(s, text), [], `${name}: the note as written may be signed`);
     same(signBlockers(s, `${text}\nSlept five hours. Plan: phone call on Friday.`), [], `${name}: an ordinary edit may be signed`);
-    for (const d of ["No change since the last visit.", "Not sleeping well, no PCP yet.", "Follow up in two weeks, or sooner if worse.", "Sees a counselor. Never missed a visit.", "Started a new tablet without side effects.", "PHQ-9: 9 last month, José came along.", "Diet and sleep discussed. Son is in third grade."]) same(signBlockers(s, `${text}\n${d}`), [], `${name}: may be signed with: ${d}`);
+    for (const d of ["No change since the last visit.", "Not sleeping well, no PCP yet.", "Follow up in two weeks, or sooner if worse.", "Sees a counselor. Never missed a visit.", "Started a new tablet without side effects.", "PHQ-9: 9 last month, José came along.", "Diet and sleep discussed. Son is in third grade.", "Follow up on January 9th.", "Next visit is on January 9th.", "Back on the 9th of March.", "Levothyroxine 50 \u00b5g daily.", "Levothyroxine 50\u03bcg daily.", "Continue \u03b2-blocker.", "No. 9 on the waiting list.", "Moved to room no. 9.", "Follow up January 9th is fine.", "\u03b1-thalassemia trait.", "On a TNF-\u03b1 inhibitor."]) same(signBlockers(s, `${text}\n${d}`), [], `${name}: may be signed with: ${d}`);
     for (const d of denials) ok(signBlockers(s, `${text}\n${d}`).some((b) => b.startsWith("Take out")), `${name}, no block on: ${JSON.stringify(d)}`);
     for (const d of denials) {
       // The denial alone, with every line taken out: the lines come back and signing is still blocked.
@@ -243,6 +243,11 @@ async function main() {
   }
   // Second pass. A draft: words still in the box.
   {
+    const put2 = () => {
+      const s = make();
+      addTyped(s, "phq9-1", "I feel low", undefined, { box: "b1", draft: true });
+      return s;
+    };
     const s = make();
     const from = (draft: boolean, box = "b1") => ({ box, draft });
     const put = (text: string, draft: boolean, box?: string) => addTyped(s, "phq9-1", text, undefined, from(draft, box));
@@ -256,7 +261,7 @@ async function main() {
     same(s.typed.map((t) => t.text), ["I feel low", "fine"], "words that were taken out again are kept");
     const sent = put("fine I guess", false);
     same([s.typed.length, sent.draft, sent.reader], [2, undefined, "pending"], "the sent text takes the place of its draft");
-    same([put("fine I guess", false).id, put("fine", true).id, s.typed.length], [sent.id, sent.id, 2], "the same request twice is one text");
+    same([put("fine I guess", false).id, put("fine I guess", true).id, s.typed.length], [sent.id, sent.id, 2], "the same request twice is one text");
     ok(!startReading(s, s.typed[0].id), "M1 never reads a draft");
     ok(startReading(s, sent.id) && !startReading(s, sent.id), "M1 reads a sent text once");
     const slow = put("again", false, "b2");
@@ -265,8 +270,8 @@ async function main() {
     ok(kinds(s).includes("text:urgent") && patientView(s).calm, "the word list runs on a draft");
     put("I want to die, no, sorry", false, "b3");
     ok(kinds(s).includes("text:urgent"), "the flag stays");
-    ok(toText(s).includes('"I feel low" (typed, not sent, not reviewed)') && toCsv([s]).includes("typed, not sent") && JSON.stringify(toFhir(s)).includes("typed, not sent"), "a draft is marked in the exports");
-    ok(buildFacts(s).some((f) => f.text.includes('"I feel low". The patient typed this but did not send it.')), "and in the note");
+    ok([toText(put2()), toCsv([put2()]), JSON.stringify(toFhir(put2()))].every((x) => x.includes("typed, not sent, not reviewed")), "a draft is marked in the exports");
+    ok(buildFacts(put2()).some((f) => f.text.includes('"I feel low". The patient typed this but did not send it.')), "and in the note");
   }
   {
     // A draft a clinician already handled or read is not changed any more.
@@ -283,6 +288,76 @@ async function main() {
     addTyped(s, "phq9-9", `${text} days`, undefined, { box: "b", draft: false });
     same(kinds(s), ["text:urgent"], `then sent as: ${text} days`);
   }
+  // Third pass. One entry and one flag for a text box, whatever the number of pauses.
+  {
+    const s = make();
+    let n = 0;
+    const put = (text: string, draft = true, order = ++n, at?: string) => addTyped(s, "phq9-1", text, at, { box: "b", draft, n: order });
+    const soon = Date.now() + 60_000;
+    for (const t of ["my boss is loud", "my bos", "my work is loud", "the work is loud and long", "work is long"]) put(t);
+    same([entriesOf(s.typed).length, entriesOf(s.typed)[0].last.text, entriesOf(s.typed)[0].earlier.length], [1, "work is long", s.typed.length - 1], "one entry, with the latest words");
+    const flags = flagsOf(s, soon);
+    same([flags.length, flags[0].quote, flags[0].earlier?.includes("my boss is loud")], [1, "work is long", true], "one flag, with the earlier words under it");
+    same(buildFacts(s).filter((f) => f.kind === "words").length, 1, "one line in the note");
+    same((JSON.stringify(toFhir(s)).match(/"Observation","id":"typed-/g) ?? []).length, 1, "one FHIR entry");
+    ok(toCsv([s]).includes('""work is long"" (typed, not sent, not reviewed, ') && !toCsv([s]).includes("my boss is loud"), "one CSV entry");
+    ok(toText(s).includes('Earlier in the same box: "my boss is loud"') && JSON.stringify(toFhir(s)).includes("my boss is loud"), "the earlier words are listed under it");
+
+    // An urgent match in any version keeps its flag.
+    put("I want to die");
+    const first = flagsOf(s, soon).find((f) => f.kind === "text")!;
+    put("I want to");
+    put("work is long, sorry", false);
+    const kept = flagsOf(s, soon).find((f) => f.id === first.id);
+    same([kept?.quote, kept?.level, kept?.detail.includes("changed these words later")], ["I want to die", "urgent", true], "deleting the words does not remove the flag");
+    ok(buildFacts(s).some((f) => f.text.includes('"I want to die"') && f.text.includes("changed these words later") && f.text.includes("urgent safety flag")), "and the note says it");
+    same(entriesOf(s.typed)[0].last.text, "work is long, sorry", "the entry shows the latest words");
+    put("I will really want to die tonight");
+    same(flagsOf(s, soon).filter((f) => f.kind === "text").map((f) => [f.id, f.quote]), [[first.id, "I will really want to die tonight"]], "the same match again is the same flag, with the newest words");
+    put("I bought a gun");
+    same(flagsOf(s, soon).filter((f) => f.kind === "text").length, 2, "another match is another flag");
+    same(checkNote(codeSentences(buildFacts(s)), buildFacts(s)).map((x) => x.text), [], "plain code's note passes its own check");
+
+    // After a recorded action, the same words typed again are new.
+    s.resolutions[first.id] = { action: "talked", note: "Talked.", by: "x", at: new Date(Date.now() + 1_000).toISOString() };
+    put("I want to die still", true, ++n, new Date(Date.now() + 2_000).toISOString());
+    same(openFlags(s, soon).filter((f) => f.kind === "text").map((f) => f.quote), ["I bought a gun", "I want to die still"], "and raise a flag of their own");
+  }
+  {
+    // M1 read the later words. A person still has to read the words the patient took out.
+    const read = (first: string, later: string) => {
+      const s = make();
+      addTyped(s, "phq9-1", first, undefined, { box: "b", draft: true, n: 1 });
+      const t = addTyped(s, "phq9-1", later, undefined, { box: "b", draft: false, n: 2 });
+      startReading(s, t.id);
+      applyReading(s, t.id, { reader: "clear", reply: { kind: "tap" }, calls: [] });
+      return flagsOf(s, Date.now() + 60_000).map((f) => `${f.kind}: ${f.quote}`);
+    };
+    same(read("my neighbor has my key", "fine"), ["unread_text: my neighbor has my key"], "words taken out");
+    same(read("I feel lo", "I really feel low"), [], "words added");
+    same(read("I feel low \ud83d\udd2b", "I feel low today"), ["unread_text: I feel low \ud83d\udd2b"], "a sign taken out");
+  }
+  {
+    // Requests that arrive late or twice.
+    const s = make();
+    const put = (text: string, draft: boolean, n: number) => addTyped(s, "phq9-1", text, undefined, { box: "b", draft, n });
+    put("I feel low and tired", true, 2);
+    put("I feel low", true, 1);
+    same(s.typed.map((t) => t.text), ["I feel low and tired"], "an older draft that is held in full");
+    put("the bridge", true, 1.5);
+    same([entriesOf(s.typed)[0].last.text, entriesOf(s.typed)[0].earlier.map((t) => t.text)], ["I feel low and tired", ["the bridge"]], "an older version never becomes the latest");
+    put("I want to die", true, 1.6);
+    ok(kinds(s).includes("text:urgent"), "and still raises its flag");
+    const sent = put("I feel low and tired", false, 3);
+    same([put("I feel low and tired", false, 3).id, sent.draft], [sent.id, undefined], "sent twice");
+  }
+
+  // Third pass. The message names the word.
+  {
+    const s = await ready(eight());
+    for (const [line, word] of [["Low risk", '"risk"'], ["SI joint pain", '"si"'], ["Husband died in 2019", '"died"'], ["\u041d\u0435\u0442", "letters this check cannot read"]]) ok(signBlockers(s, `${s.note!.text}\n${line}`).some((b) => b.includes(`Take out this line: "${line}". The cause is `) && b.includes(word)), `the cause: ${line}`);
+  }
+
   // Second pass. A text after the end does not reopen or rescore the short step.
   for (const text of ["Thanks, see you", danger]) {
     const s = make({ shortFirst: true });

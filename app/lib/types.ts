@@ -96,14 +96,18 @@ export type TypedText = {
   late?: boolean;
   /** In the box but never sent: saved while the patient typed. The word list ran on it, M1 did not. */
   draft?: boolean;
-  /** The text box it came from, so a draft and the text sent from it are one entry. */
+  /** The text box it came from. All texts of one box are versions of one entry (`entriesOf`). */
   box?: string;
-  /** When the request to M1 started, so it is never sent twice. */
+  /** The order in which the patient typed them. A slow request can arrive after a later one. */
+  n?: number;
+  /** When M1 was asked, so it is never asked twice. Without it nothing may say that M1 read the text. */
   readAt?: string;
   reader: ReaderState;
   readerWords?: string;
   readerNote?: string;
-  /** What the patient was shown: a suggested option, or one short question. */
+  /** When the patient's screen showed the question in `reply`. */
+  askedAt?: string;
+  /** For the patient screen: a suggested option, or one short question. */
   reply?: { kind: "suggest"; option: number } | { kind: "clarify"; question: string; fromM1: boolean } | { kind: "tap" };
 };
 
@@ -127,6 +131,9 @@ export type SafetyFlag = {
   detail: string;
   /** The patient's exact words, if the flag came from typed text. */
   quote?: string;
+  /** The id of that text, and the words that stood in the same box before. */
+  typed?: string;
+  earlier?: string[];
   at: string;
   resolution?: Resolution;
 };

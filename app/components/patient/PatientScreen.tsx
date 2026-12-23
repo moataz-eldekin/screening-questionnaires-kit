@@ -2,8 +2,8 @@
 
 import { ArrowLeft, Phone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { asAppError, api, postJson } from "@/lib/client";
-import { Outbox, type Entry } from "@/lib/outbox";
+import { asAppError, api, ClientError, postJson } from "@/lib/client";
+import { keepUnsaved, Outbox, readUnsaved, type Entry } from "@/lib/outbox";
 import type { PatientView } from "@/lib/patient";
 
 type Props = { token: string; clinic: string; first: PatientView };
@@ -11,13 +11,13 @@ type Props = { token: string; clinic: string; first: PatientView };
 const big = "w-full rounded-[16px] border px-5 py-4 text-left text-[20px] leading-snug transition disabled:opacity-60";
 
 type Reply = { view: PatientView; read?: string };
-/** The text box: what is in it, and what of it already went to the outbox. */
-type Box = { id: string; item: string; text: string; sent: string; draft: string; since: number };
+/** The text box: what is in it, and the last version the server confirmed. */
+type Box = { id: string; item: string; text: string; saved?: { text: string; draft: boolean }; since: number };
 
 /** A draft is saved this long after the last key, or this long after the first one while typing goes on. */
 const DRAFT_PAUSE_MS = 1_500;
 const DRAFT_MAX_MS = 5_000;
-const emptyBox = (): Box => ({ id: "", item: "", text: "", sent: "", draft: "", since: 0 });
+const emptyBox = (): Box => ({ id: "", item: "", text: "", since: 0 });
 
 export function PatientScreen({ token, clinic, first }: Props) {
   const url = `/api/p/${encodeURIComponent(token)}`;
@@ -45,6 +45,9 @@ export function PatientScreen({ token, clinic, first }: Props) {
   const box = useRef<Box>(emptyBox());
   const timer = useRef<number | undefined>(undefined);
   const outbox = useRef<Outbox<Reply> | null>(null);
+  /** A reply said the questions are closed. The closed page comes after the words are saved. */
+  const closing = useRef(false);
+  const asked = useRef("");
   const q = view.question;
   const place = view.calm ? "calm" : (q?.item ?? view.state);
 
@@ -62,29 +65,60 @@ export function PatientScreen({ token, clinic, first }: Props) {
   }, [place, started]);
 
   // Closing the tab, locking the phone or switching apps: the words in the box still reach staff.
+  // Back again, or online again: what is not saved yet goes out. After a reload: what this tab still holds.
   useEffect(() => {
     const leave = () => {
-      const b = box.current;
-      const left = b.text.trim() && b.text !== b.sent && b.text !== b.draft;
-      if (left) b.draft = b.text;
-      line().leave(left ? { box: b.id, item: b.item, text: b.text, draft: true } : undefined);
+      put(true);
+      line().leave();
     };
-    const hidden = () => {
-      if (document.visibilityState === "hidden") leave();
-    };
+    const flush = () => void line().flush();
+    const change = () => (document.visibilityState === "hidden" ? leave() : flush());
+    const start = window.setTimeout(recover, 0);
     window.addEventListener("pagehide", leave);
-    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("online", flush);
+    document.addEventListener("visibilitychange", change);
     return () => {
+      window.clearTimeout(start);
       window.removeEventListener("pagehide", leave);
-      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("online", flush);
+      document.removeEventListener("visibilitychange", change);
     };
     // Everything it uses is a ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Staff read "The patient was asked" only when the question was on this screen.
+  const question = started && !view.calm && view.state === "open" && q?.ask ? q.ask : "";
+  useEffect(() => {
+    if (!question || !q || asked.current === `${q.item} ${question}`) return;
+    asked.current = `${q.item} ${question}`;
+    postJson(url, { do: "asked", item: q.item, text: question }).catch(() => undefined);
+  }, [question, q, url]);
+
   function line(): Outbox<Reply> {
-    outbox.current ??= new Outbox<Reply>(url, saved);
+    outbox.current ??= new Outbox<Reply>(url, { saved, tried: report });
     return outbox.current;
+  }
+  /** What the server does not have yet stays in this tab, until it is saved or the questions are closed. */
+  function persist() {
+    const b = box.current;
+    const inBox = b.text.trim() && b.saved?.text !== b.text ? { box: b.id, item: b.item, text: b.text } : undefined;
+    keepUnsaved(token, shown.current.state === "open" ? { line: [...line().waiting], box: inBox } : undefined);
+  }
+  function recover() {
+    const kept = readUnsaved(token);
+    if (!kept) return;
+    for (const e of kept.line) line().add(e);
+    const b = kept.box;
+    if (b && shown.current.state === "open" && !shown.current.calm && shown.current.question?.item === b.item && !box.current.id) {
+      box.current = { ...emptyBox(), id: b.box, item: b.item, text: b.text };
+      setText(b.text);
+      setTyping(true);
+      setStarted(true);
+      put(true);
+    } else if (b && !line().waiting.some((e) => e.box === b.box && e.text === b.text)) line().add({ ...b, draft: true, n: line().next() });
+    persist();
+    void line().flush();
   }
 
   /**
@@ -99,29 +133,51 @@ export function PatientScreen({ token, clinic, first }: Props) {
       notices.current++;
       setNotice(next.notice);
     } else if (how.move && how.notice === notices.current) setNotice(undefined);
+    if (next.state !== "open" && shown.current.state === "open") {
+      if (calm && !shown.current.calm) show({ ...shown.current, calm });
+      if (!closing.current) void close(next, calm);
+      return;
+    }
     if (!how.move && calm === shown.current.calm) return;
     const now = how.move ? { ...next, calm } : { ...shown.current, calm };
-    if (how.move && now.question?.item !== shown.current.question?.item) closeBox();
-    if (!calm) setTold(false);
+    if (how.move && now.question?.item !== shown.current.question?.item) closeBox(false);
+    show(now);
+  }
+  function show(now: PatientView) {
+    if (!now.calm) setTold(false);
     shown.current = now;
     setView(now);
+    persist();
+  }
+  /** The questions are closed. First save the words that are left, then show the closed page. */
+  async function close(next: PatientView, calm: boolean) {
+    const seen = alarms.current;
+    closing.current = true;
+    put(true);
+    await line().flush();
+    closeBox(true);
+    show({ ...next, calm: calm || alarms.current !== seen });
   }
 
+  /** The latest version of the box that is saved or waiting is what is in it now. */
+  function known(b: Box, draft: boolean): boolean {
+    const last = line().waiting.findLast((e) => e.box === b.id) ?? b.saved;
+    return last?.text === b.text && (draft || !last.draft);
+  }
   /** The words in the box go to the outbox if it does not have them yet. */
   function put(draft: boolean) {
     const b = box.current;
-    if (!b.text.trim() || b.text === b.sent || (draft && b.text === b.draft)) return;
+    if (!b.text.trim() || known(b, draft)) return;
     window.clearTimeout(timer.current);
     b.since = 0;
-    b.draft = b.text;
-    if (!draft) b.sent = b.text;
-    line().add({ box: b.id, item: b.item, text: b.text, draft });
+    line().add({ box: b.id, item: b.item, text: b.text, draft, n: line().next() });
+    persist();
   }
   /** The next question gets an empty box. Words typed since the last press go out first. */
-  function closeBox() {
-    put(false);
+  function closeBox(draft: boolean) {
+    put(draft);
     clearBox();
-    void line().flush().then(report);
+    void line().flush();
   }
   function clearBox() {
     window.clearTimeout(timer.current);
@@ -130,7 +186,7 @@ export function PatientScreen({ token, clinic, first }: Props) {
     setTyping(false);
   }
   function report(ok: boolean) {
-    setUnsaved(ok ? "" : (line().waiting?.text ?? ""));
+    setUnsaved(ok ? "" : line().waiting.map((e) => e.text).join("\n"));
   }
 
   function edit(value: string) {
@@ -138,6 +194,7 @@ export function PatientScreen({ token, clinic, first }: Props) {
     if (!box.current.id) box.current = { ...emptyBox(), id: Math.random().toString(36).slice(2, 12), item: q!.item };
     const b = box.current;
     b.text = value;
+    persist();
     b.since ||= Date.now();
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(saveDraft, Math.max(0, Math.min(DRAFT_PAUSE_MS, b.since + DRAFT_MAX_MS - Date.now())));
@@ -149,7 +206,12 @@ export function PatientScreen({ token, clinic, first }: Props) {
 
   /** The server has the words. Now the box may be emptied, if nothing was changed in it, and M1 may read them. */
   function saved(entry: Entry, reply: Reply) {
-    if (!entry.draft && box.current.id === entry.box && box.current.text === entry.text) clearBox();
+    const b = box.current;
+    if (b.id === entry.box) {
+      b.saved = { text: entry.text, draft: entry.draft };
+      if (!entry.draft && b.text === entry.text) clearBox();
+    }
+    persist();
     take(reply.view, { move: false });
     if (reply.read) void read(entry.item, reply.read);
   }
@@ -171,9 +233,7 @@ export function PatientScreen({ token, clinic, first }: Props) {
   /** Saves what is in the box. False when that failed: then nothing else happens, and the words stay. */
   async function deliver(): Promise<boolean> {
     put(false);
-    const ok = await line().flush();
-    report(ok);
-    return ok;
+    return line().flush();
   }
 
   /** One press. The words in the box are saved first, then the press itself is sent. */
@@ -189,7 +249,9 @@ export function PatientScreen({ token, clinic, first }: Props) {
       const { view: next } = await request();
       take(next, { move: n === seq.current, from, notice: seen });
     } catch (err) {
-      setError(`${asAppError(err).message} If this keeps happening, tell a staff member.`);
+      const now = err instanceof ClientError ? (err.body.view as PatientView | undefined) : undefined;
+      if (now && now.state !== "open") take(now, { move: true });
+      else setError(`${asAppError(err).message} If this keeps happening, tell a staff member.`);
     } finally {
       setBusy(false);
     }
@@ -240,7 +302,7 @@ export function PatientScreen({ token, clinic, first }: Props) {
       {unsaved ? (
         <div role="alert" className="flex flex-col items-start gap-3 rounded-[16px] border-2 border-ink bg-paper px-5 py-4 text-[18px]">
           <p className="font-medium">{view.crisis.notSaved}</p>
-          {typing && !view.calm && text === unsaved ? null : <blockquote className="max-h-40 w-full overflow-y-auto border-l-2 border-ink pl-4 whitespace-pre-wrap">{unsaved}</blockquote>}
+          {typing && !view.calm && text.includes(unsaved) ? null : <blockquote className="max-h-40 w-full overflow-y-auto border-l-2 border-ink pl-4 whitespace-pre-wrap">{unsaved}</blockquote>}
           <button type="button" disabled={busy} onClick={sendText} className="rounded-full border border-ink bg-paper px-6 py-3 font-medium disabled:opacity-60">
             Send again
           </button>
@@ -299,7 +361,7 @@ export function PatientScreen({ token, clinic, first }: Props) {
         <h1 ref={heading} tabIndex={-1} className={title}>
           {view.state === "done" ? "Thank you" : "This page is closed"}
         </h1>
-        <p className="text-[20px] leading-relaxed">{view.state === "done" ? "That was the last question. Please give this device back to a staff member. They will go over your answers with you." : "Please ask a staff member for help."}</p>
+        <p className="text-[20px] leading-relaxed">{view.state === "done" ? "The questions have ended. Please give this device back to a staff member. They will go over your answers with you." : "Please ask a staff member for help."}</p>
         {messages}
       </>,
     );
@@ -398,7 +460,7 @@ export function PatientScreen({ token, clinic, first }: Props) {
             In your own words
           </label>
           <textarea id="own-words" rows={3} value={text} onChange={(e) => edit(e.target.value)} className="w-full rounded-[16px] border border-silver bg-paper px-5 py-4 text-[20px] leading-snug" />
-          <p className="text-[16px] text-graphite">Your care team can read this, also before you press Send. You still tap an answer above.</p>
+          <p className="text-[16px] text-graphite">Your care team can read this, also before you press Send. Words you delete may already be saved. You still tap an answer above.</p>
           <button type="button" disabled={busy || !text.trim()} onClick={sendText} className="self-start rounded-full border border-ink bg-paper px-6 py-3 text-[18px] font-medium disabled:opacity-60">
             Send
           </button>

@@ -167,7 +167,7 @@ export async function writeNote(s: Screening, ask: Ask | null): Promise<{ note: 
       ({ content, finishReason } = r);
     } catch (err) {
       if (err instanceof SullyError) calls.push(err.call);
-      return code(attempt === 1 ? "M1 did not reply, so plain code's wording is used." : "M1's first try failed a check and the rewrite did not arrive.", attempt, rejected);
+      return code(attempt === 1 ? "M1 gave no usable reply, so plain code's wording is used." : "M1's first try failed a check and there was no usable reply to the rewrite.", attempt, rejected);
     }
     const sentences = parseSentences(content);
     const issues = finishReason && finishReason !== "stop" ? [{ check: "facts" as const, text: "The reply was cut off." }] : checkNote(sentences, facts);
@@ -198,7 +198,7 @@ export function keepSafetyLines(note: Note, text: string): { text: string; added
 export function signBlockers(s: Screening, text: string): string[] {
   const out: string[] = [];
   if (s.state === "open") out.push("The patient has not finished.");
-  if (s.typed.some((t) => textWaiting(t))) out.push("A typed text is still being read.");
+  if (s.typed.some((t) => textWaiting(t))) out.push("A typed text from the last 30 seconds is not read yet.");
   const open = flagsOf(s).filter((f) => !f.resolution).length;
   if (open) out.push(`${open} safety ${open === 1 ? "flag has" : "flags have"} no recorded action yet.`);
   if (s.typed.some((t) => !textReviewed(s, t))) out.push("Read what the patient typed, and say so there.");
@@ -208,8 +208,8 @@ export function signBlockers(s: Screening, text: string): string[] {
   for (const f of missingSafety(note, text)) out.push(`Keep this line as it is: ${f.text}`);
 
   const known = new Set([NOT_A_DIAGNOSIS, ...note.facts.map((f) => f.text), ...note.sentences.map((x) => x.text)].map(plainLine));
-  const line = findTopic(linesOf(text).filter((l) => !known.has(plainLine(l))));
-  if (line) out.push(`Take out this line: "${line.length > 160 ? `${line.slice(0, 160)}...` : line}". Your own words about suicide, self-harm, safety or item 9 go in the action record of the flag, or in the chart. The note keeps only what the patient tapped and typed.`);
+  const found = findTopic(linesOf(text).filter((l) => !known.has(plainLine(l))));
+  if (found) out.push(`Take out this line: "${found.line.length > 160 ? `${found.line.slice(0, 160)}...` : found.line}". The cause is ${found.word}. Your own words about suicide, self-harm, safety or item 9 go in the action record of the flag, or in the chart. The note keeps only what the patient tapped and typed.`);
   return out;
 }
 

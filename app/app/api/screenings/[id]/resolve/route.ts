@@ -13,7 +13,7 @@ const ALLOWED: Record<string, ResolutionAction[]> = {
   unread_text: ["read_no_concern", "talked", "assessed", "handed_over", "emergency"],
 };
 
-/** POST {flag, action, note}: the clinician records what they did. The flag stays on the page, marked as handled. */
+/** POST {flag, action, note, quote}: the clinician records what they did. The flag stays on the page, marked as handled. */
 export async function POST(request: Request, { params }: RouteContext<"/api/screenings/[id]/resolve">) {
   const access = await requireScreeningAccess((await params).id, true);
   if (access instanceof NextResponse) return access;
@@ -22,6 +22,8 @@ export async function POST(request: Request, { params }: RouteContext<"/api/scre
   const flag = flagsOf(access.screening).find((f) => f.id === body?.flag);
   if (!flag) return errorResponse({ title: "Not found", message: "That flag does not exist." }, 404);
   if (flag.resolution) return errorResponse({ title: "Already recorded", message: "An action is already recorded for this flag." }, 409);
+  // The patient may still be typing. An action counts only for the words the clinician saw.
+  if (flag.quote !== undefined && body?.quote !== flag.quote) return errorResponse({ title: "New words", message: "The words of this flag are not the ones on your page any more. Read them, then record what you did." }, 409);
   const action = body?.action as ResolutionAction;
   if (!ALLOWED[flag.kind].includes(action)) return errorResponse({ title: "Action", message: "Pick what you did." });
   if (note.length < 5 || note.length > 2_000) return errorResponse({ title: "Note", message: "Write one line about what you did (at least 5 characters)." });

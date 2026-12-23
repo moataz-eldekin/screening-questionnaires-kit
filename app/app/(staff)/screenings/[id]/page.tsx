@@ -15,6 +15,7 @@ import { formatDay, longDay } from "@/lib/format";
 import { editWarnings, signBlockers } from "@/lib/note";
 import { CALM_LABELS } from "@/lib/patient";
 import { getScreening } from "@/lib/store";
+import { reviewMark, textWaiting } from "@/lib/typed";
 
 export default async function ScreeningPage({ params }: PageProps<"/screenings/[id]">) {
   const user = await requirePageUser();
@@ -22,7 +23,7 @@ export default async function ScreeningPage({ params }: PageProps<"/screenings/[
   if (!s || !canView(user, s)) notFound();
   const mine = s.provider.id === user.id;
   const flags = flagsOf(s);
-  const waiting = s.state === "open" || s.typed.some((t) => t.reader === "pending") || s.noteRun.status === "running";
+  const waiting = s.state === "open" || s.typed.some((t) => textWaiting(t) || (t.reader === "pending" && !t.draft)) || s.noteRun.status === "running";
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-6 py-8">
       {waiting ? <AutoRefresh seconds={3} /> : null}
@@ -48,7 +49,7 @@ export default async function ScreeningPage({ params }: PageProps<"/screenings/[
         ) : null}
       </div>
 
-      <FlagList id={s.id} flags={flags} canWrite={mine} />
+      <FlagList id={s.id} flags={flags} marks={Object.fromEntries(s.typed.map((t) => [t.id, reviewMark(s, t)]))} canWrite={mine} />
       {s.calmChoices?.length ? (
         <p className="-mt-3 text-[15px] text-graphite">
           On the help screen the patient pressed: {s.calmChoices.map((c) => `"${CALM_LABELS[c.choice]}"`).join(", then ")}. This does not close a flag.

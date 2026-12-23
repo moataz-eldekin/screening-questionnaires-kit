@@ -4,7 +4,7 @@ import { formatDay } from "@/lib/format";
 import { instrument, ITEM9, itemName, itemText, optionLabel } from "@/lib/instruments";
 import type { Result } from "@/lib/score";
 import { changeWords, history } from "@/lib/trend";
-import { reviewMark, textReviewed, textUnread, textUrgent } from "@/lib/typed";
+import { entriesOf, readByM1, reviewMark, textReviewed, textUnread, textUrgent, whyUnread } from "@/lib/typed";
 import type { Screening, TypedText } from "@/lib/types";
 import { MarkRead } from "./MarkRead";
 import { Panel } from "./Panel";
@@ -32,7 +32,7 @@ export function Results({ s }: { s: Screening }) {
               <span className="font-medium">Difficulty (not scored): {optionLabel("difficulty", d)}.</span> {itemText("difficulty")}
             </p>
           ) : null}
-          {r.form === "short" && r.key === "phq9" ? <p className="text-[15px]">Only the PHQ-2 was asked, so item 9 (thoughts of self-harm) was not asked.</p> : null}
+          {s.state !== "open" && r.form === "short" && r.total !== null && r.key === "phq9" ? <p className="text-[15px]">Only the PHQ-2 was asked, so item 9 (thoughts of self-harm) was not asked.</p> : null}
           <Trend s={s} r={r} />
           <p className="text-[13px] text-graphite">A screening questionnaire, not a diagnosis.</p>
         </Panel>
@@ -95,13 +95,21 @@ function Trend({ s, r }: { s: Screening; r: Result }) {
   );
 }
 
+/** What happened with one typed text. Each sentence needs its record: see tests/claims.ts. */
 const readerLine = (t: TypedText): string => {
-  if (t.matched.length) return `Urgent flag from the word list (${t.matched.join(", ")}). M1 was not asked.`;
+  if (t.matched.length) return `Urgent flag from the word list (${t.matched.join(", ")}).${t.readAt ? "" : " M1 was not asked."}`;
   if (t.reader === "concern") return `Urgent flag from M1${t.readerNote ? `: ${t.readerNote}` : ""}.`;
-  if (textUnread(t)) return `For a person to read. ${t.instruction ? "It talks to an AI." : t.partly && t.reader !== "skipped" ? "It is long, and M1 read only the first part." : (t.readerNote ?? (t.draft ? "It was never sent, so M1 did not read it." : "M1 did not read it."))}`;
+  if (textUnread(t)) return `For a person to read. ${whyUnread(t)}`;
   if (t.draft) return "The patient has not sent it yet.";
-  if (t.reader === "pending") return "M1 is reading it.";
-  return "The word list and M1 raised no flag. That does not make it safe: please read it.";
+  if (t.reader === "pending") return t.readAt ? "M1 is reading it." : "M1 has not read it yet.";
+  return `${readByM1(t) ? "The word list and M1 raised no flag." : `The word list raised no flag. ${t.readerNote ?? "M1 did not read it."}`} That does not make it safe: please read it.`;
+};
+
+/** What the reply to the text was, for the answer the patient then tapped. */
+const replyLine = (t: TypedText): string => {
+  if (t.reply?.kind === "suggest") return ` M1 suggested "${optionLabel(t.item, t.reply.option)}".`;
+  if (t.reply?.kind === "clarify") return t.askedAt ? ` The patient was asked: "${t.reply.question}"` : ` ${t.reply.fromM1 ? "M1" : "The app"} suggested asking: "${t.reply.question}"`;
+  return "";
 };
 
 /** Everything the patient typed, word for word. */
@@ -111,7 +119,7 @@ export function TypedWords({ s, canWrite }: { s: Screening; canWrite: boolean })
     <Panel title="What the patient typed">
       <p className="-mt-3 text-[15px] text-graphite">Word for word. Typed words never change a score.</p>
       <ul className="flex flex-col">
-        {s.typed.map((t) => {
+        {entriesOf(s.typed).map(({ last: t, earlier }) => {
           const last = s.answers.filter((a) => a.item === t.item).pop();
           const differs = off.some((a) => a.item === t.item) && t.reply?.kind === "suggest";
           return (
@@ -126,8 +134,23 @@ export function TypedWords({ s, canWrite }: { s: Screening; canWrite: boolean })
               <blockquote className="border-l-2 border-ink pl-4 text-[18px] whitespace-pre-wrap">{t.text}</blockquote>
               <p className="text-[14px] text-graphite">
                 {readerLine(t)}
-                {t.reply?.kind === "suggest" ? ` M1 suggested "${optionLabel(t.item, t.reply.option)}".` : t.reply?.kind === "clarify" ? ` The patient was asked: "${t.reply.question}"` : ""} The patient tapped {last ? `"${optionLabel(t.item, last.value)}"` : "no answer"}.
+                {replyLine(t)} The patient tapped {last ? `"${optionLabel(t.item, last.value)}"` : "no answer"}.
               </p>
+              {earlier.length ? (
+                <details className="text-[15px]">
+                  <summary className="cursor-pointer">Earlier words in the same box ({earlier.length})</summary>
+                  <ul className="mt-2 flex flex-col gap-3 border-l border-fog pl-4">
+                    {earlier.map((e) => (
+                      <li key={e.id}>
+                        <p className="whitespace-pre-wrap">&quot;{e.text}&quot;</p>
+                        <p className="text-[14px] text-graphite">
+                          ({reviewMark(s, e)}) {readerLine(e)}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
               {differs ? <p className="text-[15px] font-medium">The tap and the typed words do not seem to match. Ask the patient. The score uses the tap.</p> : null}
             </li>
           );

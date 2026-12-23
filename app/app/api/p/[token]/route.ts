@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { makeAsk } from "@/lib/ask";
 import { errorResponse, readJsonBody } from "@/lib/http";
-import { addTyped, applyReading, calmDone, finish, patientView, PatientError, readTyped, startReading, stop, tap } from "@/lib/patient";
+import { addTyped, applyReading, calmDone, finish, patientView, PatientError, readTyped, startReading, stop, tap, wasAsked } from "@/lib/patient";
 import { loadSample } from "@/lib/samples";
 import { getScreeningByToken, updateScreening } from "@/lib/store";
 import type { CalmChoice, Screening, TypedText } from "@/lib/types";
@@ -20,10 +20,11 @@ export async function GET(request: Request, { params }: Context) {
 /**
  * POST /api/p/<token>: one thing the patient does.
  *   {do: "tap", item, value}   value 0 to 3, or null for "Prefer not to answer"
- *   {do: "type", item, text, box}   saved and checked by the word list. Never refused, also not after the end.
+ *   {do: "type", item, text, box, n}  saved and checked by the word list. Never refused, also not after the end.
  *                              Replies at once. `read` is the id when M1 has to read it
- *   {do: "draft", item, text, box}  the same for words still in the box. M1 does not read them
+ *   {do: "draft", item, text, box, n} the same for words still in the box. M1 does not read them
  *   {do: "read", id}           M1 reads a saved text, once
+ *   {do: "asked", item, text}  the screen showed this question about how often
  *   {do: "calm", choice}        told, continue or stop. No choice handles a flag
  *   {do: "finish"} {do: "stop"}
  */
@@ -45,7 +46,7 @@ export async function POST(request: Request, { params }: Context) {
       case "type":
       case "draft":
         s = await change((x) => {
-          typed = addTyped(x, item, String(body.text ?? ""), undefined, { box: body.box ? String(body.box).slice(0, 40) : undefined, draft: body.do === "draft" });
+          typed = addTyped(x, item, String(body.text ?? ""), undefined, { box: body.box ? String(body.box).slice(0, 40) : undefined, draft: body.do === "draft", n: typeof body.n === "number" && Number.isFinite(body.n) ? body.n : undefined });
         });
         if (typed?.reader === "pending" && !typed.draft) read = typed.id;
         break;
@@ -58,6 +59,9 @@ export async function POST(request: Request, { params }: Context) {
           const id = typed.id;
           s = await change((x) => applyReading(x, id, reading));
         }
+        break;
+      case "asked":
+        s = await change((x) => wasAsked(x, item, String(body.text ?? "")));
         break;
       case "calm":
         if (!["told", "continue", "stop"].includes(String(body.choice))) throw new PatientError("Press one of the buttons.");
@@ -77,7 +81,11 @@ export async function POST(request: Request, { params }: Context) {
     }
     return NextResponse.json({ view: patientView(s, ["type", "draft", "read"].includes(String(body.do)) ? item : undefined, typed?.id), read });
   } catch (err) {
-    if (err instanceof PatientError) return errorResponse({ title: "Please check", message: err.message }, 409);
+    if (err instanceof PatientError) {
+      // With the view, so the screen can close when the screening is closed.
+      const now = await getScreeningByToken((await params).token);
+      return NextResponse.json({ error: { title: "Please check", message: err.message }, ...(now ? { view: patientView(now) } : {}) }, { status: 409 });
+    }
     throw err;
   }
 }

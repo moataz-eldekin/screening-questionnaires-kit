@@ -10,7 +10,13 @@ The patient screen in a real browser: no typed word may get lost, and the help s
 Run it in demo mode only: it types text that would go to M1. Slow, late and failed replies are made in the
 browser with route handlers. What was saved is checked in the staff API.
 """
-import argparse, json, re, sys, time, traceback
+import argparse
+import json
+import re
+import sys
+import time
+import traceback
+
 from playwright.sync_api import sync_playwright
 
 ap = argparse.ArgumentParser()
@@ -21,6 +27,7 @@ A = ap.parse_args()
 
 NOTICE = "Your care team will read this. If you need help now, tell a staff member or call 988."
 HELP = "Thank you for telling us"
+NOT_SENT = "Your words may not have been sent"
 ROPE = "I keep a rope in the shed"  # the word list raises it
 KEY = "my neighbor has my spare key"  # the word list does not, and in demo mode M1 gives no reading
 
@@ -72,6 +79,17 @@ class Case:
 
     def send(self):
         self.page.click("button:text-is('Send')")
+
+    def again(self):
+        """Press Send again, unless the app's own next try was faster."""
+        self.page.evaluate("() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Send again')?.click()")
+
+    def stored(self):
+        """What this tab still keeps for a reload."""
+        return self.page.evaluate("() => JSON.stringify(sessionStorage)")
+
+    def reopen(self):
+        self.page.goto(A.base + self.path)
 
     def sees(self, text, timeout=6000):
         self.page.wait_for_selector(f"text={text}", timeout=timeout)
@@ -232,7 +250,7 @@ def stop_with_words(c):
     c.type(KEY)
     c.page.click("text=Stop the questions")
     c.page.click("text=Yes, stop")
-    c.sees("That was the last question")
+    c.sees("The questions have ended")
     run_timers(c, 1)
     c.sees(NOTICE)
     s = c.saved()
@@ -269,7 +287,7 @@ def stop_here_with_words(c):
     c.page.wait_for_timeout(450)
     c.rules.clear()
     c.page.click("text=Stop here")
-    c.sees("That was the last question")
+    c.sees("The questions have ended")
     assert c.texts() == [("tired", True), ("and the neighbor has a key", True)]
 
 
@@ -332,7 +350,7 @@ def failed_send(c):
         c.rules = {"type": fail, "draft": fail}
         c.type(KEY)
         c.send()
-        c.sees("What you typed was not sent")
+        c.sees(NOT_SENT)
         assert c.page.input_value("#own-words") == KEY
         c.log.clear()
         c.tap("Not at all")
@@ -343,9 +361,9 @@ def failed_send(c):
         assert c.page.input_value("#own-words") == KEY and c.page.is_visible("text=Question 2 of")
         assert c.texts() == []
     c.rules = {}
-    c.page.click("text=Send again")
+    c.again()
     c.wait_texts([(KEY, True)])
-    c.page.wait_for_selector("text=What you typed was not sent", state="detached")
+    c.page.wait_for_selector(f"text={NOT_SENT}", state="detached")
     c.tap("Not at all")
     c.question(3)
     assert c.texts() == [(KEY, True)], "saved once"
@@ -361,9 +379,9 @@ def lost_reply(c):
     c.rules["type"] = rule
     c.type(KEY)
     c.send()
-    c.sees("What you typed was not sent")
+    c.sees(NOT_SENT)
     c.rules = {}
-    c.page.click("text=Send again")
+    c.again()
     c.sees(NOTICE)
     assert c.texts() == [(KEY, True)]
 
@@ -379,6 +397,129 @@ def abandoned_box(c):
     c.wait_texts([("I sit in the car a lot with the garage closed", False), ("fine", False)])
     page = c.staff.get(f"{A.base}/screenings/{c.id}").text()
     assert "typed, not sent" in page, "staff see the mark"
+    c.staff.post(f"{A.base}/api/screenings/{c.id}/stop", data={})
+    entries = [e["resource"] for e in c.staff.get(f"{A.base}/api/screenings/{c.id}/fhir").json()["entry"]]
+    assert [e["valueString"] for e in entries if e["id"].startswith("typed-")] == ["fine"], "one entry for the box, with the latest words"
+
+
+def offline_draft(c):
+    """The patient types without a connection and presses nothing. It comes back, and the patient leaves."""
+    c.page.unroute("**/api/p/**")
+    c.context.set_offline(True)
+    c.type(KEY)
+    c.sees(NOT_SENT)
+    assert c.texts() == [] and KEY in c.stored()
+    c.page.wait_for_timeout(3000)  # by now the app waits 4 seconds between its own tries
+    c.context.set_offline(False)
+    c.wait_texts([(KEY, False)], seconds=1.5)
+    c.page.wait_for_selector(f"text={NOT_SENT}", state="detached")
+    assert KEY not in c.stored(), "saved, so this tab keeps nothing"
+    c.context.set_offline(True)
+    c.page.fill("#own-words", ROPE)
+    c.sees(NOT_SENT)
+    c.context.set_offline(False)
+    c.page.goto("about:blank")
+    c.wait_texts([(KEY, False), (ROPE, False)])
+
+
+def failed_draft_then_close(c):
+    """One server error on the draft, then the tab closes."""
+    c.rules["draft"] = lambda route: route.fulfill(status=500, body="{}")
+    c.type(ROPE)
+    c.sees(NOT_SENT)
+    assert c.page.input_value("#own-words") == ROPE and c.texts() == []
+    c.page.unroute("**/api/p/**")
+    c.page.close(run_before_unload=True)
+    c.wait_texts([(ROPE, False)])
+    assert any(f["level"] == "urgent" for f in c.saved()["flags"])
+
+
+def failed_draft_tries_again(c):
+    """One server error on the draft. The patient does nothing more."""
+    c.rules["draft"] = lambda route: route.fulfill(status=500, body="{}")
+    c.type(KEY)
+    c.sees(NOT_SENT)
+    c.rules.clear()
+    c.wait_texts([(KEY, False)], seconds=12)
+    c.page.wait_for_selector(f"text={NOT_SENT}", state="detached")
+
+
+def reload_with_words(c):
+    """Nothing gets through, and the page is loaded again. The words are back in the box, and saved."""
+    fail = lambda route: route.abort()
+    c.rules = {"draft": fail, "type": fail}
+    c.type(KEY)
+    c.page.goto("about:blank")
+    assert c.texts() == []
+    c.rules = {}
+    c.reopen()
+    c.wait_texts([(KEY, False)])
+    assert c.page.input_value("#own-words") == KEY, "the words are back in the box"
+    c.page.wait_for_function("() => sessionStorage.length === 0")
+    # The same after Send.
+    c.rules = {"draft": fail, "type": fail}
+    c.page.fill("#own-words", "and the shed")
+    c.send()
+    c.sees(NOT_SENT)
+    c.page.goto("about:blank")
+    c.rules = {}
+    c.reopen()
+    c.wait_texts([(KEY, False), ("and the shed", True)])
+    c.page.wait_for_function("() => sessionStorage.length === 0")
+
+
+def closed_while_typing(c):
+    """Staff end the questions while the patient types. The words are saved, then the closed page shows."""
+    c.type(KEY)
+    c.staff.post(f"{A.base}/api/screenings/{c.id}/stop", data={})
+    c.sees("The questions have ended")
+    assert c.texts() == [(KEY, False)]
+    assert c.page.evaluate("() => sessionStorage.length") == 0
+
+
+def closed_before_tap(c):
+    """Staff end the questions, then the patient taps with words in the box."""
+    c.staff.post(f"{A.base}/api/screenings/{c.id}/stop", data={})
+    c.type(KEY)
+    c.tap("Not at all")
+    c.sees("The questions have ended")
+    assert c.texts() == [(KEY, True)]
+    assert len(c.saved()["screening"]["answers"]) == 1, "a tap after the end does not count"
+
+
+def closed_not_saved(c):
+    """The questions are closed and the last words cannot be saved: the closed page says so."""
+    c.staff.post(f"{A.base}/api/screenings/{c.id}/stop", data={})
+    c.rules["type"] = held(c, 1)
+    c.type("tired")
+    c.send()
+    c.wait_texts([("tired", True)])
+    c.rules["type"] = c.rules["draft"] = lambda route: route.abort()
+    c.page.fill("#own-words", KEY)
+    run_timers(c, 1.5)
+    c.sees("The questions have ended")
+    c.sees(NOT_SENT)
+    assert c.page.is_visible(f"blockquote:has-text('{KEY}')")
+    c.rules = {}
+    c.again()
+    c.wait_texts([("tired", True), (KEY, False)])
+
+
+def question_shown(c):
+    """M1's question about how often is on the screen: the app writes that down. Not before."""
+
+    def ask(body):
+        body["view"]["question"]["ask"] = "How many days in the last two weeks?"
+
+    c.rules["read"] = held(c, 0.5, ask)
+    c.type("tired")
+    c.send()
+    c.sees("Your words are saved")
+    assert not any(what == "asked" for what, _ in c.log)
+    run_timers(c, 1)
+    c.sees("How many days in the last two weeks?")
+    c.page.wait_for_timeout(200)
+    assert sum(what == "asked" and state == "sent" for what, state in c.log) == 1
 
 
 def close_tab(c):
@@ -399,7 +540,7 @@ def leave_page(c):
     c.wait_texts([(text, False)])
 
 
-TESTS = [back, change_while_saving, change_while_reading, tap_before_send, tap_before_reply, notice_before_tap_reply, stop_with_words, continue_with_words, stop_here_with_words, late_calm_false, alarm_after_continue, m1_down, failed_send, lost_reply, abandoned_box, close_tab, leave_page]
+TESTS = [back, change_while_saving, change_while_reading, tap_before_send, tap_before_reply, notice_before_tap_reply, stop_with_words, continue_with_words, stop_here_with_words, late_calm_false, alarm_after_continue, m1_down, failed_send, lost_reply, abandoned_box, offline_draft, failed_draft_then_close, failed_draft_tries_again, reload_with_words, closed_while_typing, closed_before_tap, closed_not_saved, question_shown, close_tab, leave_page]
 
 
 def main():

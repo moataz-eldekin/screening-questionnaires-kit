@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "eval": "python3 scripts/eval.py",
-    "test": "tsx tests/scoring.ts && tsx tests/flow.ts && tsx tests/safety-raise.ts && tsx tests/safety-quiet.ts && tsx tests/note.ts && tsx tests/review.ts && tsx tests/samples.ts",
+    "test": "tsx tests/scoring.ts && tsx tests/flow.ts && tsx tests/safety-raise.ts && tsx tests/safety-quiet.ts && tsx tests/note.ts && tsx tests/review.ts && tsx tests/claims.ts && tsx tests/samples.ts",
     "test:browser": "python3 tests/browser/patient_screen.py"
   },
   "dependencies": {

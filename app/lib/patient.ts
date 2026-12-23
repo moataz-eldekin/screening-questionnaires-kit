@@ -58,17 +58,24 @@ const handled = (s: Screening, t: TypedText) => Boolean(s.resolutions[`text-${t.
  * and not for its length. What M1 will not read goes to a person.
  *
  * `draft` = still in the box, not sent. A later text from the same box that holds all of the draft takes its
- * place. Any other change is a new entry, so no words get lost.
+ * place. Any other change is a new version of the entry, so no words get lost. `n` is the order of typing:
+ * a request that arrives late, or twice, never becomes the latest version.
  */
-export function addTyped(s: Screening, where: string, text: string, at = new Date().toISOString(), from: { box?: string; draft?: boolean } = {}): TypedText {
+export function addTyped(s: Screening, where: string, text: string, at = new Date().toISOString(), from: { box?: string; draft?: boolean; n?: number } = {}): TypedText {
   const kept = text.replace(/\r/g, "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").trim();
   if (!kept) throw new PatientError("Type a few words, or tap an answer.");
   const item = itemFor(s, where);
   const late = isClosed(s);
-  const old = from.box ? s.typed.filter((x) => x.box === from.box).pop() : undefined;
+  const versions = from.box ? s.typed.filter((x) => x.box === from.box && x.item === item).sort((a, b) => (a.n ?? 0) - (b.n ?? 0)) : [];
+  const old = versions[versions.length - 1];
+  const behind = old?.n !== undefined && from.n !== undefined && from.n <= old.n;
   // The same words again, for example because the first reply never arrived.
-  if (old && (old.text === kept ? from.draft || !old.draft : from.draft && !old.draft && old.text.includes(kept))) return old;
-  const grows = old?.draft && kept.includes(old.text) && !handled(s, old) && Boolean(old.late) === late ? old : undefined;
+  const had = behind ? versions.find((x) => x.text.includes(kept) && (from.draft || !x.draft)) : old && old.text === kept && (from.draft || !old.draft) ? old : undefined;
+  if (had) {
+    if (!behind && from.n !== undefined) had.n = from.n;
+    return had;
+  }
+  const grows = !behind && old?.draft && kept.includes(old.text) && !handled(s, old) && Boolean(old.late) === late ? old : undefined;
   const others = s.typed.filter((x) => x !== grows);
   const before = others[others.length - 1]?.text;
   let matched = checkTyped(item, kept, before);
@@ -76,6 +83,7 @@ export function addTyped(s: Screening, where: string, text: string, at = new Dat
   if (from.draft && item === ITEM9 && matched[0] === ON_ITEM9 && startsPlainNo(kept)) matched = [];
   const t: TypedText = grows ?? { id: randomUUID().slice(0, 8), item, text: kept, at, matched: [], instruction: false, reader: "pending", ...(from.box ? { box: from.box } : {}) };
   // A match is never taken back.
+  if (from.n !== undefined) t.n = from.n;
   Object.assign(t, { text: kept, at, matched: [...new Set([...t.matched, ...matched])], instruction: t.instruction || looksLikeInstruction(kept) });
   if (kept.length > MAX_M1_CHARS) t.partly = true;
   if (late) t.late = true;
@@ -139,9 +147,16 @@ export function applyReading(s: Screening, id: string, r: Reading): void {
   s.calls.push(...r.calls);
   // A saved concern is never replaced by a later, calmer reading.
   if (t.reader !== "pending") return;
+  t.readAt ??= new Date().toISOString();
   Object.assign(t, { reader: r.reader, readerWords: r.readerWords, readerNote: r.readerNote, reply: r.reply, instruction: t.instruction || r.instruction === true });
   // A signed screening keeps its form. The text has its own flag.
   if (s.signed) t.late = true;
+}
+
+/** The patient's screen showed this question. Only then may staff read that the patient was asked. */
+export function wasAsked(s: Screening, item: string, question: string, at = new Date().toISOString()): void {
+  const t = s.typed.filter((x) => x.item === item && x.reply?.kind === "clarify" && x.reply.question === question).pop();
+  if (t) t.askedAt ??= at;
 }
 
 /** The buttons as the patient sees them, for staff. */

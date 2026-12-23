@@ -5,8 +5,8 @@ import { formatDay, longDay } from "./format";
 import { DIFFICULTY, instrument, itemName, optionLabel, OPTIONS } from "./instruments";
 import { copyOfNote } from "./note";
 import type { Result } from "./score";
-import { reviewMark, textReviewed } from "./typed";
-import type { SafetyFlag, Screening, TypedText } from "./types";
+import { entriesOf, reviewMark, textReviewed, type Entry } from "./typed";
+import type { SafetyFlag, Screening } from "./types";
 
 const LOINC = "http://loinc.org";
 const absent = (why: "asked-declined" | "not-asked") => ({ extension: [{ url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: why }] });
@@ -64,17 +64,17 @@ function observation(s: Screening, r: Result) {
 }
 
 /** The patient's own words, whether or not they raised a flag, with who reviewed them. */
-function typedResource(s: Screening, t: TypedText) {
+function typedResource(s: Screening, { last: t, earlier }: Entry) {
   return {
     resourceType: "Observation",
     id: `typed-${t.id}`,
-    status: textReviewed(s, t) ? "final" : "preliminary",
+    status: [...earlier, t].every((x) => textReviewed(s, x)) ? "final" : "preliminary",
     category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "survey", display: "Survey" }] }],
     code: { text: `Patient's own words, typed on ${itemName(t.item)}` },
     subject: { reference: "Patient/patient" },
     effectiveDateTime: t.at,
     valueString: t.text,
-    note: [{ text: `Word for word, ${reviewMark(s, t)}.` }],
+    note: [{ text: `Word for word, ${reviewMark(s, t)}.` }, ...earlierLines(s, { last: t, earlier }).map((text) => ({ text }))],
   };
 }
 
@@ -96,7 +96,7 @@ export function toFhir(s: Screening): object {
     { resourceType: "Patient", id: "patient", name: [{ text: s.patient.name }], ...(s.patient.dob ? { birthDate: s.patient.dob } : {}) } as { resourceType: string; id: string },
     ...rs.map((r) => questionnaireResponse(s, r)),
     ...rs.map((r) => observation(s, r)),
-    ...s.typed.map((t) => typedResource(s, t)),
+    ...entriesOf(s.typed).map((e) => typedResource(s, e)),
     ...flagsOf(s).map(flagResource),
   ];
   return {
@@ -153,19 +153,24 @@ export function toCsv(all: Screening[]): string {
       s.endedBy === "time" ? `${s.state} (24 hours over)` : s.state,
       phq ? `${phq.name} ${totalText(phq)}` : "",
       gad ? `${gad.name} ${totalText(gad)}` : "",
-      !phq ? "" : !nine ? "Not asked (PHQ-2 only)" : nine.value === undefined ? "Not reached" : nine.value === null ? "Prefer not to answer" : OPTIONS[nine.value].label,
+      !phq ? "" : !nine ? (phq.total === null ? "Not reached" : "Not asked (PHQ-2 only)") : nine.value === undefined ? "Not reached" : nine.value === null ? "Prefer not to answer" : OPTIONS[nine.value].label,
       String(open.length),
       flags.map((f) => `${f.title}${f.quote ? `: "${f.quote}"` : ""}`).join("; "),
-      s.typed.map((t) => typedLine(s, t)).join("; "),
+      entriesOf(s.typed).map((e) => typedLine(s, e)).join("; "),
       s.signed ? `${s.signed.by}, ${formatDay(s.signed.at.slice(0, 10))}` : "",
     ];
   });
   return [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 
-/** One typed text with its question and whether a clinician reviewed it. */
-export function typedLine(s: Screening, t: TypedText): string {
-  return `${itemName(t.item)}: "${t.text}" (${reviewMark(s, t)})`;
+/** The latest words of one text box, with the question and whether a clinician reviewed them. */
+export function typedLine(s: Screening, { last, earlier }: Entry): string {
+  const n = earlier.length;
+  return `${itemName(last.item)}: "${last.text}" (${reviewMark(s, last)}${n ? `, ${n} earlier ${n === 1 ? "version" : "versions"} kept in the app` : ""})`;
+}
+/** The earlier versions, for the places where they are listed under the latest words. */
+export function earlierLines(s: Screening, { earlier }: Entry): string[] {
+  return earlier.map((t) => `Earlier in the same box: "${t.text}" (${reviewMark(s, t)})`);
 }
 
 /** The printed page as plain text, for the Copy button. */
@@ -179,7 +184,7 @@ export function toText(s: Screening): string {
     ...(flags.length ? ["", "SAFETY FLAGS", ...flags.map((f) => `- ${f.level === "urgent" ? "URGENT" : "To check"}: ${f.title}. ${f.detail}${f.quote ? ` "${f.quote}"` : ""} ${f.resolution ? `${ACTIONS[f.resolution.action]}. ${f.resolution.note} (${f.resolution.by})` : "NO ACTION RECORDED YET."}`)] : []),
     ...results(s).flatMap((r) => ["", `${r.name}: ${totalText(r)}`, ...r.items.map((x) => `${x.item.n}. ${x.item.text}: ${optionLabel(x.item.id, x.value)}`)]),
     ...(d !== undefined ? [`Difficulty (not scored): ${optionLabel("difficulty", d)}`] : []),
-    ...(s.typed.length ? ["", "WHAT THE PATIENT TYPED, WORD FOR WORD", ...s.typed.map((t) => `- ${typedLine(s, t)}`)] : []),
+    ...(s.typed.length ? ["", "WHAT THE PATIENT TYPED, WORD FOR WORD", ...entriesOf(s.typed).flatMap((e) => [`- ${typedLine(s, e)}`, ...earlierLines(s, e).map((l) => `  ${l}`)])] : []),
     ...(s.note ? ["", "NOTE", copyOfNote(s.note.text, s.signed)] : []),
   ].join("\n");
 }

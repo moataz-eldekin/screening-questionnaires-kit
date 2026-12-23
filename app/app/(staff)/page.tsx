@@ -84,7 +84,7 @@ export default async function HomePage() {
                     <td className="px-5 py-4 whitespace-nowrap">{formatDay(s.date)}</td>
                     <td className="px-5 py-4">{cell("phq9")}</td>
                     <td className="px-5 py-4">{cell("gad7")}</td>
-                    <td className="px-5 py-4">{s.signed ? "Signed" : s.state === "open" ? "Patient is answering" : s.note ? "Note to sign" : s.endedBy === "time" && s.state === "stopped" ? "Not finished in 24 hours" : s.state === "stopped" ? "Ended early" : "Finished"}</td>
+                    <td className="px-5 py-4">{s.signed ? "Signed" : s.state === "open" ? s.answers.length ? "Started, not finished" : "No answer yet" : s.note ? "Note to sign" : s.endedBy === "time" && s.state === "stopped" ? "Not finished in 24 hours" : s.state === "stopped" ? "Ended early" : "Finished"}</td>
                   </tr>
                 );
               })}

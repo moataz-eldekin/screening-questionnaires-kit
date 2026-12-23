@@ -16,9 +16,9 @@ Log in as `dr.rivera@example.com` / `change-me`. The admin is `admin@example.com
 npm test
 ```
 
-Offline, no keys, no cost. `tests/review.ts` holds the defects an independent review found.
+Offline, no keys, no cost. `tests/review.ts` holds the defects an independent review found. `tests/claims.ts` lists every fixed sentence that says something happened, with its stored record.
 
-The patient screen in a real browser, with slow, late and failed replies. No keys, no cost, about 3 minutes:
+The patient screen in a real browser, with slow, late and failed replies. No keys, no cost, about 5 minutes:
 
 ```bash
 pip install playwright && playwright install chromium
@@ -55,13 +55,13 @@ Restart the dev server after a change in `lib/` or `config/`.
 | `lib/safety.ts` | The word list |
 | `lib/reader.ts` | M1's two requests for typed text, and the checks on its replies |
 | `lib/flags.ts` | Every flag, worked out from the logs |
-| `lib/typed.ts` | What a typed text means for the flags, and who reviewed it |
+| `lib/typed.ts` | One entry for each text box, what a typed text means for the flags, and who reviewed it |
 | `lib/facts.ts`, `lib/note.ts` | The facts, M1's sentences, the checks, what blocks signing |
 | `lib/denial.ts` | Finds a clinician's own line about suicide, self-harm, safety or item 9 in the note |
 | `lib/trend.ts`, `lib/exports.ts` | Earlier totals, FHIR, CSV, copied text |
 | `lib/ask.ts` | One request to M1, or the recorded reply in demo mode |
 | `lib/samples.ts` | Plays a sample session |
 | `app/p/[token]`, `components/patient/PatientScreen.tsx` | The patient screen |
-| `lib/outbox.ts` | Every typed word leaves the browser through here, in order |
+| `lib/outbox.ts` | Every typed word leaves the browser through here, in order. Tries again, and keeps unsaved words for a reload |
 
 Records are JSON files under `data/` (gitignored). Use a real database before real patient data.

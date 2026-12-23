@@ -5,7 +5,7 @@ import { longDay } from "./format";
 import { instrument, ITEM9, itemName, optionLabel, OPTIONS } from "./instruments";
 import type { Fact, Screening } from "./types";
 import { trends } from "./trend";
-import { textUrgent } from "./typed";
+import { entriesOf } from "./typed";
 
 /** Longer typed texts are named in the note and kept in full next to it. */
 export const MAX_QUOTE = 300;
@@ -19,7 +19,7 @@ export function quoteText(text: string): string {
 export function buildFacts(s: Screening): Fact[] {
   const out: Array<Omit<Fact, "id">> = [];
   const all = results(s);
-  out.push({ kind: "date", text: `Screening on ${longDay(s.date)}: ${all.map((r) => r.name).join(" and ")}, answered by the patient on a screen.`, must: [longDay(s.date), ...all.map((r) => r.name)] });
+  out.push({ kind: "date", text: `Screening on ${longDay(s.date)}: ${all.map((r) => r.name).join(" and ")}, ${s.answers.length ? "answered by the patient on a screen" : "set up for the patient on a screen. No question was answered"}.`, must: [longDay(s.date), ...all.map((r) => r.name)] });
 
   for (const r of all) {
     const name = r.name;
@@ -61,11 +61,14 @@ export function buildFacts(s: Screening): Fact[] {
     out.push({ kind: "difficulty", text: `Difficulty with work, home or other people answered "${optionLabel("difficulty", d)}" (not scored).`, must: ["difficulty", `"${optionLabel("difficulty", d)}"`, "not scored"] });
   }
 
-  for (const t of s.typed) {
+  // One line for each text box, with its latest words, and one for earlier words that raised an urgent flag.
+  const urgent = new Set(flagsOf(s).filter((f) => f.kind === "text").map((f) => f.typed));
+  for (const t of entriesOf(s.typed).flatMap((e) => [...e.earlier.filter((x) => urgent.has(x.id)), e.last])) {
     const on = itemName(t.item);
-    const flag = textUrgent(t) ? " This text raised an urgent safety flag." : "";
+    const later = entriesOf(s.typed).some((e) => e.earlier.includes(t)) ? " The patient changed these words later." : "";
+    const flag = `${later}${urgent.has(t.id) ? " This text raised an urgent safety flag." : ""}`;
     const unsent = t.draft ? " The patient typed this but did not send it." : "";
-    const must = [on, ...(unsent ? ["typed this but did not send it"] : []), ...(flag ? ["urgent safety flag"] : [])];
+    const must = [on, ...(unsent ? ["typed this but did not send it"] : []), ...(later ? ["changed these words later"] : []), ...(urgent.has(t.id) ? ["urgent safety flag"] : [])];
     const quote = quoteText(t.text);
     if (quote.length > MAX_QUOTE) out.push({ kind: "words", text: `A long text typed on ${on} is kept in full with this screening.${unsent}${flag}`, must: [...must, "kept in full"] });
     else out.push({ kind: "words", text: `The patient typed on ${on}: "${quote}".${unsent}${flag}`, must: [...must, `"${quote}"`], quote });
