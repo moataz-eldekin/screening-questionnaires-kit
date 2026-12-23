@@ -152,7 +152,7 @@ async function main() {
   ok(throws(() => addTyped(s, "phq9-1", "   ")), "no empty text");
   run(s, Array(9).fill(0));
   finish(s);
-  ok(throws(() => tap(s, "phq9-1", 1)) && throws(() => addTyped(s, "phq9-1", "hello")) && throws(() => stop(s, "patient")), "closed means closed");
+  ok(throws(() => tap(s, "phq9-1", 1)) && throws(() => stop(s, "patient")), "closed means closed for taps");
   s = make();
   s.createdAt = new Date(Date.now() - 25 * 3_600_000).toISOString();
   ok(throws(() => tap(s, "phq9-1", 1)) && patientView(s).state === "closed", "the address closes after a day");

@@ -13,6 +13,7 @@ import { canView, requirePageUser } from "@/lib/auth";
 import { flagsOf } from "@/lib/flags";
 import { formatDay, longDay } from "@/lib/format";
 import { editWarnings, signBlockers } from "@/lib/note";
+import { CALM_LABELS } from "@/lib/patient";
 import { getScreening } from "@/lib/store";
 
 export default async function ScreeningPage({ params }: PageProps<"/screenings/[id]">) {
@@ -48,6 +49,11 @@ export default async function ScreeningPage({ params }: PageProps<"/screenings/[
       </div>
 
       <FlagList id={s.id} flags={flags} canWrite={mine} />
+      {s.calmChoices?.length ? (
+        <p className="-mt-3 text-[15px] text-graphite">
+          On the help screen the patient pressed: {s.calmChoices.map((c) => `"${CALM_LABELS[c.choice]}"`).join(", then ")}. This does not close a flag.
+        </p>
+      ) : null}
 
       {s.state === "open" ? <PatientAccess id={s.id} path={`/p/${encodeURIComponent(s.token)}`} canWrite={mine} started={s.answers.length > 0} /> : null}
 

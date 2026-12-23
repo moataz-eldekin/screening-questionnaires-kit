@@ -1,13 +1,14 @@
-/** FHIR R4 bundle and the CSV worklist. Both are built by plain code from the saved answers. */
+/** FHIR R4 bundle, the CSV worklist and the copied text. All are built by plain code from the saved answers. */
 import { flagsOf } from "./flags";
 import { difficulty, results } from "./flow";
-import { formatDay } from "./format";
-import { DIFFICULTY, instrument, OPTIONS } from "./instruments";
+import { formatDay, longDay } from "./format";
+import { DIFFICULTY, instrument, itemName, optionLabel, OPTIONS } from "./instruments";
+import { copyOfNote } from "./note";
 import type { Result } from "./score";
-import type { SafetyFlag, Screening } from "./types";
+import { reviewMark, textReviewed } from "./typed";
+import type { SafetyFlag, Screening, TypedText } from "./types";
 
 const LOINC = "http://loinc.org";
-const code = (c: string | undefined, display: string) => (c ? { coding: [{ system: LOINC, code: c, display }], text: display } : { text: display });
 const absent = (why: "asked-declined" | "not-asked") => ({ extension: [{ url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: why }] });
 
 function questionnaireResponse(s: Screening, r: Result) {
@@ -41,13 +42,13 @@ function questionnaireResponse(s: Screening, r: Result) {
 
 function observation(s: Screening, r: Result) {
   const ins = instrument(r.key);
-  const loinc = r.form === "full" ? ins.totalLoinc : ins.short.totalLoinc;
+  const { totalLoinc: loinc, totalDisplay: display } = r.form === "full" ? ins : ins.short;
   const base = {
     resourceType: "Observation",
     id: `${r.key}-total`,
     status: s.signed ? "final" : "preliminary",
     category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "survey", display: "Survey" }] }],
-    code: code(loinc, `${r.name} total score`),
+    code: { ...(loinc ? { coding: [{ system: LOINC, code: loinc, display }] } : {}), text: `${r.name} total score` },
     subject: { reference: "Patient/patient" },
     effectiveDateTime: s.date,
     derivedFrom: [{ reference: `QuestionnaireResponse/${r.key}-response` }],
@@ -60,6 +61,21 @@ function observation(s: Screening, r: Result) {
     };
   }
   return { ...base, valueInteger: r.total, ...(r.band ? { interpretation: [{ text: `${r.band.label} (published band ${r.band.from} to ${r.band.to})` }] } : {}) };
+}
+
+/** The patient's own words, whether or not they raised a flag, with who reviewed them. */
+function typedResource(s: Screening, t: TypedText) {
+  return {
+    resourceType: "Observation",
+    id: `typed-${t.id}`,
+    status: textReviewed(s, t) ? "final" : "preliminary",
+    category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "survey", display: "Survey" }] }],
+    code: { text: `Patient's own words, typed on ${itemName(t.item)}` },
+    subject: { reference: "Patient/patient" },
+    effectiveDateTime: t.at,
+    valueString: t.text,
+    note: [{ text: `Word for word, ${reviewMark(s, t)}.` }],
+  };
 }
 
 function flagResource(f: SafetyFlag) {
@@ -80,6 +96,7 @@ export function toFhir(s: Screening): object {
     { resourceType: "Patient", id: "patient", name: [{ text: s.patient.name }], ...(s.patient.dob ? { birthDate: s.patient.dob } : {}) } as { resourceType: string; id: string },
     ...rs.map((r) => questionnaireResponse(s, r)),
     ...rs.map((r) => observation(s, r)),
+    ...s.typed.map((t) => typedResource(s, t)),
     ...flagsOf(s).map(flagResource),
   ];
   return {
@@ -120,7 +137,7 @@ export function cell(v: string): string {
 }
 
 export function toCsv(all: Screening[]): string {
-  const head = ["Flag", "Patient", "Date of birth", "Screening date", "Status", "PHQ", "GAD", "PHQ-9 item 9", "Flags with no recorded action", "What was flagged", "Signed"];
+  const head = ["Flag", "Patient", "Date of birth", "Screening date", "Status", "PHQ", "GAD", "PHQ-9 item 9", "Flags with no recorded action", "What was flagged", "What the patient typed", "Signed"];
   const rows = worklistOrder(all).map((s) => {
     const flags = flagsOf(s);
     const open = flags.filter((f) => !f.resolution);
@@ -133,14 +150,36 @@ export function toCsv(all: Screening[]): string {
       s.patient.name,
       s.patient.dob ?? "",
       s.date,
-      s.state,
+      s.endedBy === "time" ? `${s.state} (24 hours over)` : s.state,
       phq ? `${phq.name} ${totalText(phq)}` : "",
       gad ? `${gad.name} ${totalText(gad)}` : "",
       !phq ? "" : !nine ? "Not asked (PHQ-2 only)" : nine.value === undefined ? "Not reached" : nine.value === null ? "Prefer not to answer" : OPTIONS[nine.value].label,
       String(open.length),
       flags.map((f) => `${f.title}${f.quote ? `: "${f.quote}"` : ""}`).join("; "),
+      s.typed.map((t) => typedLine(s, t)).join("; "),
       s.signed ? `${s.signed.by}, ${formatDay(s.signed.at.slice(0, 10))}` : "",
     ];
   });
   return [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+}
+
+/** One typed text with its question and whether a clinician reviewed it. */
+export function typedLine(s: Screening, t: TypedText): string {
+  return `${itemName(t.item)}: "${t.text}" (${reviewMark(s, t)})`;
+}
+
+/** The printed page as plain text, for the Copy button. */
+export function toText(s: Screening): string {
+  const flags = flagsOf(s);
+  const d = difficulty(s);
+  return [
+    ...(s.signed ? [] : ["DRAFT, NOT SIGNED", ""]),
+    `${s.patient.name}${s.patient.dob ? `, born ${longDay(s.patient.dob)}` : ""}`,
+    `Screening on ${longDay(s.date)}`,
+    ...(flags.length ? ["", "SAFETY FLAGS", ...flags.map((f) => `- ${f.level === "urgent" ? "URGENT" : "To check"}: ${f.title}. ${f.detail}${f.quote ? ` "${f.quote}"` : ""} ${f.resolution ? `${ACTIONS[f.resolution.action]}. ${f.resolution.note} (${f.resolution.by})` : "NO ACTION RECORDED YET."}`)] : []),
+    ...results(s).flatMap((r) => ["", `${r.name}: ${totalText(r)}`, ...r.items.map((x) => `${x.item.n}. ${x.item.text}: ${optionLabel(x.item.id, x.value)}`)]),
+    ...(d !== undefined ? [`Difficulty (not scored): ${optionLabel("difficulty", d)}`] : []),
+    ...(s.typed.length ? ["", "WHAT THE PATIENT TYPED, WORD FOR WORD", ...s.typed.map((t) => `- ${typedLine(s, t)}`)] : []),
+    ...(s.note ? ["", "NOTE", copyOfNote(s.note.text, s.signed)] : []),
+  ].join("\n");
 }

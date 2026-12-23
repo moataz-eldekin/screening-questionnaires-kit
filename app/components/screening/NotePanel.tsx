@@ -19,6 +19,7 @@ export function NotePanel({ id, note, run, signed, canWrite, blockers, warnings,
   const [text, setText] = useState(note?.text ?? "");
   const [saved, setSaved] = useState(note?.text ?? "");
   const [state, setState] = useState({ blockers, warnings });
+  const [added, setAdded] = useState<string[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<AppError | null>(null);
   const now = busy === "save" || text !== saved ? state : { blockers, warnings };
@@ -37,9 +38,11 @@ export function NotePanel({ id, note, run, signed, canWrite, blockers, warnings,
   }
   const write = () => act("write", () => postJson(`/api/screenings/${id}/note`, {}));
   const save = async () => {
-    const r = await api<{ blockers: string[]; warnings: string[] }>(`/api/screenings/${id}/note`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const r = await api<{ text: string; added: string[]; blockers: string[]; warnings: string[] }>(`/api/screenings/${id}/note`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
     setState(r);
-    setSaved(text);
+    setAdded(r.added);
+    setText(r.text);
+    setSaved(r.text);
   };
 
   if (!note) {
@@ -84,6 +87,11 @@ export function NotePanel({ id, note, run, signed, canWrite, blockers, warnings,
               </ul>
             </div>
           ) : null}
+          {added.length ? (
+            <p role="status" className="rounded-[4px] border border-ink p-3 text-[15px]">
+              Put back at the end of the note, because a signed note has to say it: {added.join(" ")}
+            </p>
+          ) : null}
           {now.warnings.map((w) => (
             <p key={w} className="rounded-[4px] border border-ink p-3 text-[15px]">
               Look again: {w}
@@ -96,7 +104,7 @@ export function NotePanel({ id, note, run, signed, canWrite, blockers, warnings,
             <Button variant="secondary" disabled={Boolean(busy) || text === saved || !text.trim()} onClick={() => act("save", save)}>
               Save changes
             </Button>
-            <CopyButton text={text} label="Copy" />
+            <CopyButton text={`DRAFT, NOT SIGNED\n${text}`} label="Copy the draft" />
             <Button variant="ghost" disabled={Boolean(busy)} onClick={write}>
               {busy === "write" ? "Writing" : "Write it again"}
             </Button>

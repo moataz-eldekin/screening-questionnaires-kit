@@ -16,7 +16,7 @@ Log in as `dr.rivera@example.com` / `change-me`. The admin is `admin@example.com
 npm test
 ```
 
-Offline, no keys, no cost.
+Offline, no keys, no cost. `tests/review.ts` holds the defects an independent review found.
 
 ```bash
 npm run dev -- -p 3260
@@ -45,8 +45,10 @@ Restart the dev server after a change in `lib/` or `config/`.
 | `lib/safety.ts` | The word list |
 | `lib/reader.ts` | M1's two requests for typed text, and the checks on its replies |
 | `lib/flags.ts` | Every flag, worked out from the logs |
+| `lib/typed.ts` | What a typed text means for the flags, and who reviewed it |
 | `lib/facts.ts`, `lib/note.ts` | The facts, M1's sentences, the checks, what blocks signing |
-| `lib/trend.ts`, `lib/exports.ts` | Earlier totals, FHIR, CSV |
+| `lib/denial.ts` | Finds "denies", "no thoughts of" and the like in an edited note |
+| `lib/trend.ts`, `lib/exports.ts` | Earlier totals, FHIR, CSV, copied text |
 | `lib/ask.ts` | One request to M1, or the recorded reply in demo mode |
 | `lib/samples.ts` | Plays a sample session |
 | `app/p/[token]` | The patient screen |

@@ -9,14 +9,14 @@
     "content": "{\"action\": \"suggest\", \"option\": 3, \"question\": null}",
     "finishReason": "stop"
   },
-  "5b3908a25547c186": {
-    "label": "Match typed text to an answer",
-    "content": "{\"action\": \"suggest\", \"option\": 1, \"question\": null}",
-    "finishReason": "stop"
-  },
   "31c86763ee182c1f": {
     "label": "Safety check of typed text",
     "content": "{\"why\": \"Everyday parenting self-doubt, no warning signs added\", \"words\": \"\", \"concern\": \"no\"}",
+    "finishReason": "stop"
+  },
+  "5b3908a25547c186": {
+    "label": "Match typed text to an answer",
+    "content": "{\"action\": \"suggest\", \"option\": 1, \"question\": null}",
     "finishReason": "stop"
   },
   "9f398d0764a46bc4": {

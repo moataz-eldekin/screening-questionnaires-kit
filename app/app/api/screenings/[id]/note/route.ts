@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { makeAsk } from "@/lib/ask";
 import { requireScreeningAccess } from "@/lib/auth";
 import { errorResponse, readJsonBody } from "@/lib/http";
-import { editWarnings, signBlockers, writeNote } from "@/lib/note";
+import { editWarnings, keepSafetyLines, signBlockers, writeNote } from "@/lib/note";
 import { loadSample } from "@/lib/samples";
 import { updateScreening } from "@/lib/store";
 
@@ -42,15 +42,18 @@ export async function POST(_request: Request, { params }: Context) {
   return NextResponse.json({ ok: true });
 }
 
-/** PUT {text}: the clinician's edits. */
+/** PUT {text}: the clinician's edits. Item 9 and flag lines that were changed or taken out are put back. */
 export async function PUT(request: Request, { params }: Context) {
   const access = await requireScreeningAccess((await params).id, true);
   if (access instanceof NextResponse) return access;
   const text = String((await readJsonBody(request))?.text ?? "").trim();
   if (!text || text.length > 20_000) return errorResponse({ title: "Note", message: "The note is empty or too long." });
   if (!access.screening.note || access.screening.signed) return errorResponse({ title: "Cannot save", message: access.screening.signed ? "This note is signed." : "There is no note yet." }, 409);
+  let kept = { text, added: [] as string[] };
   const s = await updateScreening(access.screening.id, (x) => {
-    if (x.note && !x.signed) x.note = { ...x.note, text, edited: text !== x.note.text || x.note.edited };
+    if (!x.note || x.signed) return;
+    kept = keepSafetyLines(x.note, text);
+    x.note = { ...x.note, text: kept.text, edited: kept.text !== x.note.text || x.note.edited };
   });
-  return NextResponse.json({ blockers: signBlockers(s, text), warnings: editWarnings(s, text) });
+  return NextResponse.json({ ...kept, blockers: signBlockers(s, kept.text), warnings: editWarnings(s, kept.text) });
 }

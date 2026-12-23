@@ -211,10 +211,15 @@ export function scanText(text: string): string[] {
 }
 
 /** The only typed answers to item 9 that do not raise a flag: a plain no and nothing else. */
-export const PLAIN_NO = /^(?:no|nope|never|none|not at all|no never|no not at all|never ever|no none|zero|0|absolutely not|definitely not)$/;
+export const PLAIN_NO = /^(?:no|nope|never|none|not at all|no never|no not at all|never ever|no none|zero|absolutely not|definitely not)$/;
 
+/**
+ * Only a to z, spaces and . , ! ' may be in a plain no. Any other sign (an emoji, a digit, a question mark,
+ * another alphabet) can carry the meaning, so the text is not plain. Never strip a sign you cannot read.
+ */
 export function isPlainNo(text: string): boolean {
-  return PLAIN_NO.test(text.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim());
+  if (!/^[a-zA-Z .,!']+$/.test(text)) return false;
+  return PLAIN_NO.test(text.toLowerCase().replace(/[.,!']/g, " ").replace(/\s+/g, " ").trim());
 }
 
 /** Checks one typed text. `before` is what the patient typed just before it, so a thought split over two texts is seen whole. */

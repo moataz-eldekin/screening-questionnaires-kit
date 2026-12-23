@@ -11,10 +11,8 @@ export const PATIENT_TIMEOUT_MS = 20_000;
 /** M1 reads at most this many typed texts per question and per screening. More are kept, checked by the list, and go to a person. */
 export const MAX_READ_PER_ITEM = 3;
 export const MAX_READ_PER_SCREENING = 24;
-/** The text box takes this many characters. The server keeps up to four times that, so nothing is cut without a trace. */
-export const MAX_TYPED_CHARS = 1_000;
-/** Texts kept per screening. */
-export const MAX_TYPED = 100;
+/** M1 reads the first part of a longer text. All of it is kept, all of it goes through the word list, and a person has to read it. */
+export const MAX_M1_CHARS = 4_000;
 /** The patient screen closes this long after the screening was started. */
 export const PATIENT_LINK_HOURS = 24;
 

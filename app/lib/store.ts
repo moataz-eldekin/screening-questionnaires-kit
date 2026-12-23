@@ -9,6 +9,7 @@ import path from "node:path";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { DATA_DIR } from "./config";
 import { hashPassword } from "./password";
+import { closeExpired } from "./patient";
 import type { Provider, ProviderProfile, Screening, StoredAccount, User } from "./types";
 
 const SCREENINGS_DIR = path.join(DATA_DIR, "screenings");
@@ -173,12 +174,13 @@ export async function listScreenings(): Promise<Screening[]> {
     return [];
   }
   const all = await Promise.all(files.filter((f) => f.endsWith(".json")).map((f) => readJson<Screening>(path.join(SCREENINGS_DIR, f))));
-  return all.filter((s): s is Screening => Boolean(s)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return all.filter((s): s is Screening => Boolean(s)).map((s) => closeExpired(s)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function getScreening(id: string): Promise<Screening | undefined> {
   if (!SAFE_ID.test(id)) return undefined;
-  return readJson<Screening>(fileOf(id));
+  const s = await readJson<Screening>(fileOf(id));
+  return s && closeExpired(s);
 }
 
 /** The patient screen knows only its token: "<id>.<secret>", so no list has to be searched. */
@@ -198,8 +200,9 @@ export async function saveScreening(s: Screening): Promise<void> {
 /** Read-modify-write under the lock. Returns the updated screening. */
 export async function updateScreening(id: string, change: (s: Screening) => Screening | void): Promise<Screening> {
   return withLock(async () => {
-    const s = await readJson<Screening>(fileOf(id));
-    if (!s) throw new Error("Screening not found");
+    const saved = await readJson<Screening>(fileOf(id));
+    if (!saved) throw new Error("Screening not found");
+    const s = closeExpired(saved);
     const next = change(s) ?? s;
     next.updatedAt = new Date().toISOString();
     await writeJson(fileOf(id), next);

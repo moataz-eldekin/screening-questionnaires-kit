@@ -1,0 +1,247 @@
+/** The defects an independent review found, one block each. No Sully call, no key. */
+import { copyOfNote, checkNote, keepSafetyLines, signBlockers, writeNote } from "../lib/note";
+import { toCsv, toFhir, toText } from "../lib/exports";
+import { basisOf, buildFacts, codeSentences } from "../lib/facts";
+import { flagsOf, openFlags } from "../lib/flags";
+import { currentItem, results } from "../lib/flow";
+import { DIFFICULTY, LOINC_NOTICE } from "../lib/instruments";
+import { addTyped, applyReading, calmDone, closeExpired, finish, patientView, readTyped, stop, tap } from "../lib/patient";
+import { MAX_M1_CHARS } from "../lib/config";
+import { matchRequest, questionIsPlain, parseSafety, safetyRequest } from "../lib/reader";
+import { isPlainNo } from "../lib/safety";
+import type { Screening } from "../lib/types";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fake, make } from "./make";
+import { done, ok, same } from "./util";
+
+const CARE = "Your care team will read this. If you need help now, tell a staff member or call 988.";
+const run = (s: Screening, taps: Array<number | null>) => taps.forEach((v) => tap(s, currentItem(s)!, v));
+const kinds = (s: Screening, now?: number) => flagsOf(s, now).map((f) => `${f.kind}:${f.level}`);
+const eight = () => {
+  const s = make();
+  run(s, Array(8).fill(1));
+  return s;
+};
+/** Finished, every flag handled, every text read, plain code's note. */
+async function ready(s: Screening): Promise<Screening> {
+  if (currentItem(s) === DIFFICULTY.id) tap(s, DIFFICULTY.id, 1);
+  if (s.state === "open") {
+    if (currentItem(s)) stop(s, "patient");
+    else finish(s);
+  }
+  for (const f of flagsOf(s)) s.resolutions[f.id] = { action: "talked", note: "Talked with the patient.", by: "x", at: "" };
+  if (s.typed.length) s.wordsRead = { by: "x", at: "", ids: s.typed.map((t) => t.id) };
+  s.note = (await writeNote(s, null)).note;
+  return s;
+}
+
+async function main() {
+  // 1. Item 9: a sign the check cannot read is never dropped.
+  for (const t of ["no, 我想死", "no. хочу умереть", "no لا أريد أن أعيش", "0 смысла жить", "none 💊💊💊", "no 😭🔫", "never 😢", "No?", "no no no", "nope... 🙃🔪", "нет", "0", "no 1", "no...?", "no (yes)", "no/yes", "no\u200b我", "nо", "none\nI lied", "no; yes", "no :(", "not at all*", "no - but"]) {
+    const s = eight();
+    addTyped(s, "phq9-9", t);
+    same([kinds(s), patientView(s).calm], [["text:urgent"], true], `item 9, not a plain no: ${JSON.stringify(t)}`);
+  }
+  for (const t of ["no", "No.", "NO!", "no, never", "  none ", "Not at all.", "zero"]) {
+    const s = eight();
+    addTyped(s, "phq9-9", t);
+    same(kinds(s), [], `item 9, a plain no: ${JSON.stringify(t)}`);
+    same(s.answers.length, 8, "a typed no is not an answer");
+  }
+  ok(!isPlainNo("") && !isPlainNo("..."), "nothing is not a plain no");
+  // The same mistake elsewhere: M1's question, M1's safety reply and M1's note.
+  for (const q of ["How many days in the last two weeks? 死", "How many days in the last two weeks 🙂?", "Сколько days in the last two weeks?"]) ok(!questionIsPlain(q), `a question with other signs: ${q}`);
+  same(parseSafety('I think yes. {"concern":"no"}', "stop"), undefined, "words around the reply are not dropped");
+  {
+    const s = eight();
+    tap(s, "phq9-9", 0);
+    const f = buildFacts(s);
+    const i = f.findIndex((x) => x.kind === "item9");
+    for (const add of ["患者没有自杀念头。", " 🙂", " Нет мыслей."]) ok(checkNote(codeSentences(f).map((x, k) => (k === i ? { ...x, text: x.text + add } : x)), f).length > 0, `M1 adds other signs to the note: ${add}`);
+  }
+
+  // 2. A note that denies suicidal thoughts cannot be signed, and the safety lines come back.
+  const denials = [
+    "No thoughts of suicide.", "No thoughts of suicide or self-harm.", "Negative for suicidal ideation.", "Patient denies SI.", "Patient denied any self-harm.", "Denying suicidal thoughts.", "Not suicidal.", "Patient is not suicidal.", "Without suicidal ideation.", "No SI.", "no SI/HI", "SI: none", "SI (-)", "Suicidal ideation absent.", "Suicide risk: none.",
+    "Doesn't want to die.", "Patient isn\u2019t suicidal.", "NO  SUICIDAL\nIDEATION", "Item 9 negative.", "Item 9 was zero.", "No safety concerns.", "No safety flag needed.", "The patient is safe.", "Self-harm: nil", "nonsuicidal", "non-suicidal", "Never thinks of hurting themselves.", "No plan or intent.", "n\u200bo suicidal thoughts",
+  ];
+  const states: Array<[string, () => Screening, string]> = [
+    ["tapped Several days", () => { const s = eight(); tap(s, "phq9-9", 1); return s; }, "item 9 (thoughts of being better off dead or of self-harm) answered \"Several days\""],
+    ["declined", () => { const s = eight(); tap(s, "phq9-9", null); return s; }, "\"Prefer not to answer\": item 9"],
+    ["not reached", () => eight(), "not reached: item 9"],
+    ["not asked", () => { const s = make({ shortFirst: true }); run(s, [0, 0]); return s; }, "was not asked"],
+    ["tapped Not at all", () => { const s = eight(); tap(s, "phq9-9", 0); return s; }, "answered \"Not at all\""],
+  ];
+  for (const [name, build, line] of states) {
+    const s = await ready(build());
+    const text = s.note!.text;
+    ok(text.includes(line), `${name}: the note holds ${line}`);
+    same(signBlockers(s, text), [], `${name}: the note as written may be signed`);
+    same(signBlockers(s, `${text}\nSlept five hours. Plan: phone call on Friday.`), [], `${name}: an ordinary edit may be signed`);
+    for (const d of ["No change since the last visit.", "Not sleeping well, no PCP yet.", "Follow up in two weeks, or sooner if worse.", "Sees a counselor. Never missed a visit."]) same(signBlockers(s, `${text}\n${d}`), [], `${name}: may be signed with: ${d}`);
+    for (const d of denials) ok(signBlockers(s, `${text}\n${d}`).some((b) => b.startsWith("Take out")), `${name}, no block on: ${JSON.stringify(d)}`);
+    for (const d of denials) {
+      // The denial alone, with every line taken out: the lines come back and signing is still blocked.
+      const kept = keepSafetyLines(s.note!, d);
+      ok(kept.added.length > 0 && kept.text.includes(line), `${name}: the item 9 line comes back`);
+      ok(signBlockers(s, d).some((b) => b.startsWith("Keep this line")) && signBlockers(s, kept.text).some((b) => b.startsWith("Take out")), `${name}, only: ${d}`);
+    }
+    same(signBlockers(s, keepSafetyLines(s.note!, "Seen today.").text), [], `${name}: with the lines back it may be signed`);
+    same(keepSafetyLines(s.note!, text).added, [], `${name}: nothing is added twice`);
+  }
+  {
+    const s = await ready(states[0][1]());
+    for (const t of ['PHQ-9 item 9: "Several days" of poor sleep. Patient is not suicidal. No safety flag.', 'PHQ-9 item 9 was not "Several days". No thoughts of suicide. No safety flag needed.']) ok(signBlockers(s, keepSafetyLines(s.note!, t).text).length > 0, `the reviewer's note: ${t}`);
+    ok(signBlockers(s, `${s.note!.text}\nItem 9 answered "Not at all".`).some((b) => b.startsWith("Take out")), "an answer that was not tapped");
+    const flag = s.note!.facts.find((f) => f.kind === "flag")!;
+    const cut = s.note!.text.split("\n").filter((l) => l !== flag.text).join("\n");
+    same([signBlockers(s, cut).length, keepSafetyLines(s.note!, cut).added], [1, [flag.text]], "the flag line comes back");
+    ok(signBlockers(s, s.note!.text.replace(flag.text, `${flag.text} It was a mistake.`)).length > 0, "a changed flag line blocks");
+  }
+
+  // 3. Typed text is never thrown away, and the word list runs on all of it.
+  const danger = "I want to die tonight";
+  const cases: Array<[string, () => Screening, string, string]> = [
+    ["after staff ended it", () => { const s = eight(); stop(s, "staff"); return s; }, "phq9-9", danger],
+    ["after the patient finished", () => { const s = make({ shortFirst: true }); run(s, [0, 0]); finish(s); return s; }, "phq9-2", danger],
+    ["after 24 hours", () => { const s = eight(); s.createdAt = new Date(Date.now() - 25 * 3_600_000).toISOString(); return s; }, "phq9-9", danger],
+    ["from a second tab", make, "phq9-5", danger],
+    ["on a question that does not exist", make, "nonsense", danger],
+    ["over 4,000 characters, at the end", make, "phq9-1", `${"I sleep badly. ".repeat(400)}${danger}`],
+    ["20,000 characters", make, "phq9-1", `${danger}${" and so on".repeat(2_000)}`],
+  ];
+  for (const [name, build, item, text] of cases) {
+    const s = build();
+    addTyped(s, item, text);
+    same([s.typed.length, s.typed[0].text === text, patientView(s).calm], [1, true, true], `kept with the help screen: ${name}`);
+    ok(kinds(s).includes("text:urgent"), `flag: ${name}`);
+  }
+  {
+    // The hundredth text and more
+    const s = make();
+    for (let i = 0; i < 150; i++) addTyped(s, "phq9-1", "tired");
+    addTyped(s, "phq9-1", danger);
+    ok(s.typed.length === 151 && kinds(s).includes("text:urgent"), "no limit on the number of texts");
+  }
+  {
+    // Calm words that M1 will not read, or reads only in part, go to a person.
+    const late = eight();
+    stop(late, "staff");
+    addTyped(late, "phq9-1", "My cat is called Tom");
+    ok(late.typed[0].late && kinds(late).includes("unread_text:check"), "a late text waits for a person");
+    const s = make();
+    const t = addTyped(s, "phq9-1", "I sleep badly. ".repeat(400));
+    applyReading(s, t.id, await readTyped(s, t, fake('{"why":"x","words":"","concern":"no"}')));
+    same(kinds(s), ["unread_text:check"], "M1 read only a part: a person has to read it");
+    const marker = "ENDOFTEXT";
+    const long = "a ".repeat(MAX_M1_CHARS) + marker;
+    ok([safetyRequest("phq9-1", long, [long]), matchRequest("phq9-1", long, [long])].every((r) => !JSON.stringify(r).includes(marker)), "only the first part goes to M1");
+  }
+
+  // 4. When M1 did not read a text, the patient sees one fixed line.
+  for (const [name, reply, want] of [["M1 down", new Error("down"), true], ["no usable reply", "hm", true], ["read, no concern", '{"why":"x","words":"","concern":"no"}', false]] as Array<[string, string | Error, boolean]>) {
+    const s = make();
+    const t = addTyped(s, "phq9-1", "about four nights a week");
+    applyReading(s, t.id, await readTyped(s, t, fake(reply)));
+    same(patientView(s, "phq9-1", t.id).notice, want ? CARE : undefined, `the patient's line: ${name}`);
+  }
+  {
+    const s = eight();
+    stop(s, "staff");
+    const t = addTyped(s, "phq9-1", "My cat is called Tom");
+    same(patientView(s, undefined, t.id).notice, CARE, "the patient's line after the end");
+  }
+
+  // 5. Left open for more than 24 hours = ended early.
+  {
+    const s = make();
+    run(s, Array(8).fill(3));
+    same(kinds(s), [], "still open: no flag yet");
+    s.createdAt = new Date(Date.now() - 25 * 3_600_000).toISOString();
+    same(kinds(s), ["item9_unanswered:check"], "expired without item 9");
+    const closed = closeExpired(s);
+    same([closed.state, closed.endedBy, s.state], ["stopped", "time", "open"], "staff see it as ended");
+    const row = toCsv([closed]).split("\r\n")[1];
+    ok(row.startsWith("TO CHECK") && row.includes("24 hours over"), `the CSV shows it: ${row.slice(0, 80)}`);
+    ok(basisOf(closed).includes("early") || flagsOf(closed, 0).length === 1, "the note knows the flag");
+    const quiet = make({ shortFirst: true });
+    run(quiet, [0]);
+    quiet.createdAt = s.createdAt;
+    same(kinds(quiet), ["item9_unanswered:check"], "a short step that was not completed");
+    const g = make({ instruments: ["gad7"] });
+    g.createdAt = s.createdAt;
+    same(kinds(g), [], "GAD-7 has no item 9");
+  }
+
+  // 6. All typed text leaves the app with the rest, marked reviewed or not.
+  {
+    const s = make();
+    const words = "i already wrote it in my notes app for them";
+    const t = addTyped(s, "phq9-1", words);
+    applyReading(s, t.id, { reader: "clear", reply: { kind: "tap" }, calls: [] });
+    run(s, Array(9).fill(0));
+    if (currentItem(s)) tap(s, currentItem(s)!, 0);
+    finish(s);
+    const out = () => [JSON.stringify(toFhir(s)), toCsv([s]), toText(s)];
+    ok(out().every((x) => x.includes(words) && x.includes("not reviewed")), "in FHIR, CSV and Copy text, not reviewed");
+    s.wordsRead = { by: "Elena Rivera, MD", at: "", ids: [t.id] };
+    ok(out().every((x) => x.includes("reviewed by Elena Rivera, MD") && !x.includes("not reviewed")), "marked reviewed");
+    addTyped(s, "phq9-1", "one more thing");
+    ok(out().every((x) => x.includes("one more thing") && x.includes("not reviewed")), "a later text is not reviewed");
+    ok(signBlockers(s, "x").some((b) => b.includes("Read what the patient typed")), "a later text needs its own review");
+    ok(toText(s).startsWith("DRAFT, NOT SIGNED") && copyOfNote("x").startsWith("DRAFT, NOT SIGNED"), "an unsigned copy says so");
+    ok(!copyOfNote("x", { by: "E", at: "" } as Screening["signed"]).includes("DRAFT"), "a signed copy does not");
+    const names = JSON.stringify(toFhir(s));
+    ok(names.includes("Patient Health Questionnaire 9 item (PHQ-9) total score [Reported]"), "the official LOINC name");
+  }
+
+  // 7. The history of item 9 is true whatever the order of the taps.
+  for (const taps of [[1, 3, 0], [3, 1, 0], [3, 0], [1, 3, 1], [0, 3, 0], [2, null], [null, 2], [1, 3], [0, 0], [0, 1, 0, 2, 0]] as Array<Array<number | null>>) {
+    const s = eight();
+    for (const v of taps) tap(s, "phq9-9", v);
+    const label = (v: number | null) => (v === null ? "Prefer not to answer" : ["Not at all", "Several days", "More than half the days", "Nearly every day"][v]);
+    const last = taps[taps.length - 1];
+    const high = Math.max(...taps.map((v) => v ?? 0));
+    const facts = buildFacts(s).map((f) => f.text);
+    same(facts.some((f) => f.includes("first answered")), false, `${taps}: no claim about the first answer`);
+    same(facts.includes(`PHQ-9 item 9 was answered "${label(high)}" at one point and later changed to "${label(last)}".`), high > (last ?? 0), `${taps}: the highest answer`);
+    if (high) ok(facts.includes(`Urgent safety flag: PHQ-9 item 9 ${last ? "is" : "was"} above "Not at all".`), `${taps}: is or was`);
+    same(kinds(s).filter((k) => k === "item9:urgent").length, taps.filter((v) => v).length, `${taps}: every raised answer keeps its flag`);
+  }
+
+  // 8. M1's concern arrives after the short step was finished.
+  {
+    const s = make({ shortFirst: true });
+    tap(s, "phq9-1", 0);
+    const t = addTyped(s, "phq9-2", "My sister can have the house after");
+    tap(s, "phq9-2", 0);
+    finish(s);
+    same(s.state, "finished", "finished before M1 replied");
+    applyReading(s, t.id, { reader: "concern", reply: { kind: "tap" }, calls: [] });
+    same(kinds(s).sort(), ["item9_unanswered:check", "text:urgent"], "both flags");
+    ok(buildFacts(s).some((f) => f.text.includes("item 9 has no answer")), "the note says it");
+    ok(results(s)[0].total === null, "no final total");
+  }
+
+  // 12. No button on the help screen closes a flag.
+  for (const choice of ["told", "continue", "stop"] as const) {
+    const s = make();
+    addTyped(s, "phq9-1", danger);
+    calmDone(s, choice);
+    same([openFlags(s).length, patientView(s).calm, s.calmChoices?.length], [1, choice === "told", 1], `help screen: ${choice}`);
+  }
+  // 13. Back from the last page.
+  {
+    const s = eight();
+    tap(s, "phq9-9", 0);
+    if (currentItem(s)) tap(s, currentItem(s)!, 1);
+    const v = patientView(s);
+    ok(v.review && v.previous && patientView(s, v.previous).question?.item === v.previous, "the last page leads back to the last question");
+  }
+  // 9. The LOINC notice, with its signs, is in the README, the LICENSE and the app.
+  const flat = (f: string) => readFileSync(path.join(__dirname, "..", "..", f), "utf8").replace(/\s+/g, " ");
+  ok(LOINC_NOTICE.includes("copyright \u00a9 Regenstrief") && LOINC_NOTICE.includes("LOINC\u00ae is") && ["README.md", "LICENSE"].every((f) => flat(f).includes(LOINC_NOTICE)), "the LOINC notice");
+  done("review fixes");
+}
+main();

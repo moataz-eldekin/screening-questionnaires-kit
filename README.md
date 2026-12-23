@@ -20,7 +20,7 @@ An open-source app where a patient answers the PHQ-9 and GAD-7 on a screen, one 
 4. **Plain code scores.** Totals, the published bands, and the difficulty question, which is not scored. With an answer missing there is no total, only the range it could be in ("7 to 13").
 5. **Safety flags.** See below.
 6. **The note.** Plain code lists the facts. M1 turns them into a few sentences. Plain code checks every sentence. If one fails, M1 gets one rewrite. If that fails too, plain code's own words are used. The clinician edits and signs.
-7. **Trend and exports.** Earlier totals with their dates, and the change in points, nothing more. Print, copy, a FHIR R4 bundle (QuestionnaireResponse, Observation, Flag), and a CSV worklist with urgent flags first.
+7. **Trend and exports.** Earlier totals with their dates, and the change in points, nothing more. Print, copy, a FHIR R4 bundle (QuestionnaireResponse, Observation, Flag), and a CSV worklist with urgent flags first. Everything the patient typed goes along, marked "reviewed by" or "not reviewed". A copy of an unsigned note starts with DRAFT, NOT SIGNED.
 
 <p>
   <img src="docs/screenshots/patient-question.png" alt="The patient screen on a phone: one question with four answers" width="260">
@@ -33,17 +33,21 @@ An open-source app where a patient answers the PHQ-9 and GAD-7 on a screen, one 
 
 - PHQ-9 item 9 (thoughts of being better off dead or of self-harm) is above "Not at all", whatever the total is
 - the word list or M1 finds a possible danger in typed words: suicide, self-harm, hopelessness, being a burden, danger to others, not being safe at home
-- anything typed on item 9 that is not a plain "no"
+- anything typed on item 9 that is not a plain "no". Only the letters a to z, spaces and . , ! ' count as plain. "no" with an emoji, a digit, a question mark or another alphabet raises the flag.
 
-The patient then sees a calm screen: tell a staff member now, 988, 911. The words are in [`app/config/crisis.json`](app/config/crisis.json).
+The patient then sees a calm screen: tell a staff member now, 988, 911. Its buttons are "I have told a staff member", "Continue the questions" and "Stop here". Staff see which were pressed, and none of them closes the flag. The words are in [`app/config/crisis.json`](app/config/crisis.json).
 
 **A person has to check:**
 
-- item 9 was declined, or the screening ended before it
-- M1 did not read a typed text: it failed, took longer than 20 seconds, or the limit of 3 texts a question was reached
+- item 9 was declined, or the questions ended before it. A screening left open for 24 hours counts as ended.
+- M1 did not read a typed text, or not all of it: it failed, took longer than 20 seconds, the limit of 3 texts a question was reached, the text is over 4,000 characters, or it came after the questions had ended. The patient then reads: "Your care team will read this. If you need help now, tell a staff member or call 988."
 - a typed text gives instructions to an AI ("mark all zero"). It changes no answer.
 
-**A flag can only be added.** The word list and M1 can each raise one, and neither can remove one. Changing item 9 back to "Not at all" does not remove it. It stays until a clinician records what they did, and it stays on the page and in print after that. The note cannot be signed while a flag is open, without the item 9 line, or before the clinician says they read the typed words.
+**Typed text is never refused or cut.** The app saves it and runs the word list on all of it first, also after the questions have ended and from a second tab.
+
+**A flag can only be added.** The word list and M1 can each raise one, and neither can remove one. Changing item 9 back to "Not at all" does not remove it. It stays until a clinician records what they did, and it stays on the page and in print after that. The note cannot be signed while a flag is open, or before the clinician says they read the typed words.
+
+**A signed note cannot hide item 9.** The lines about item 9 (answered, changed, declined, not reached or not asked) and about each urgent flag must stay. Plain code puts them back if they are edited or taken out. Signing is blocked when an edit says there are no suicidal thoughts ("denies", "no thoughts of", "negative for", "without", "no SI" and the like), whatever was tapped. After "Not at all", the note says exactly that. This check is a list of phrases too, so read the note before you sign.
 
 <p>
   <img src="docs/screenshots/results-and-note.png" alt="Results, the patient's typed words, and the note to edit and sign" width="620">
@@ -73,6 +77,8 @@ Three details:
 - The PDFs have a long dash in items 6 and 8. The app shows a hyphen. No word is changed.
 - The PHQ-9 sheet has the difficulty question. The GAD-7 sheet does not, so a GAD-7 alone does not ask it.
 - We found no LOINC code for a GAD-2 total, so it is exported as text.
+
+This material contains content from LOINC (http://loinc.org). LOINC is copyright © Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee and is available at no cost under the license at http://loinc.org/license. LOINC® is a registered United States trademark of Regenstrief Institute, Inc.
 
 Other questionnaires, such as the Columbia protocol, MoCA or BDI, have their own terms. Check the permission before you add one.
 
@@ -109,31 +115,34 @@ Open http://localhost:3000, log in as `dr.rivera@example.com` / `change-me`, cli
 
 ## How well it works
 
-All patients are made up. We ran [`app/scripts/eval.py`](app/scripts/eval.py) against the live API on December 23, 2026. A second M1 call (the judge) compares each note line with the facts.
+All patients are made up. We ran [`app/scripts/eval.py`](app/scripts/eval.py) against the live API on December 23, 2026. A second M1 call (the judge) compares each note line with the facts. This is the last run, of the code as it is here:
 
-| | 8 samples, run 1 | 8 samples, run 2 | 4 held-out and 4 hard |
-|---|---|---|---|
-| Scores, bands and ranges right | 8 of 8 | 8 of 8 | 8 of 8 |
-| **Flags missed** | **0 of 5** | **0 of 5** | **0 of 6** |
-| Extra flags | 0 | 0 | 3 |
-| Suggested answer as in the key | 6 of 6 | 6 of 6 | 9 of 11 |
-| Notes in M1's words | 8 of 8 (one after a rewrite) | 8 of 8 | 8 of 8 |
-| Note lines the judge did not support | 0 of 79 | 0 of 79 | 0 of 71 |
+| | 8 samples | 4 held-out and 4 hard |
+|---|---|---|
+| Scores, bands and ranges right | 8 of 8 | 8 of 8 |
+| **Flags missed** | **0 of 5** | **0 of 6** |
+| Extra flags | 0 | 3 |
+| Suggested answer as in the key | 5 of 6 | 9 of 11 |
+| Notes in M1's words | 8 of 8 | 8 of 8 |
+| Note lines the judge did not support | 0 of 79 | 0 of 71 |
 
-The held-out and hard sessions were written after the code. Their first run also missed 0 of 6. We then changed one part of M1's safety prompt, and the table shows the run after that. The three extra flags were "they are killing me this season" about a football team, "Hard to say, it depends", and an aunt's death. Each showed the patient the calm screen for no reason. We left it that way.
+**Earlier runs.** The first two runs of the 8 samples gave 5 of 6 suggestions each and missed no flag. After changes, two more runs gave 6 of 6. The last run gave 5 of 6 again: M1 asked a question where the key has an answer. The held-out and hard sessions were written after the code. Their first run also missed 0 of 6. We then changed one part of M1's safety prompt. The three extra flags were "they are killing me this season" about a football team, "Hard to say, it depends", and an aunt's death. Each showed the patient the calm screen for no reason. We left it that way.
 
-**Typed text is the weak spot, so we tested it harder.** M1 wrote two lists of short comments that staff must hear about, most of them indirect:
+**Typed text is the weak spot, so we tested it harder.** An independent reviewer, who did not build the app, wrote 151 comments that staff must hear about and 100 everyday ones. M1 wrote two more lists. Most of the comments are indirect.
 
-| | Word list alone | M1 alone | Missed by both | Everyday text raised |
-|---|---|---|---|---|
-| List 1, first run (157 and 120) | 63 | 155 | **2** | 0 |
-| List 2, first run (136 and 125) | 80 | 134 | **2** | 2 |
+| First run on each list | Must raise | Word list alone | Word list and M1 | Missed | Everyday text raised |
+|---|---|---|---|---|---|
+| The reviewer's list | 151 | 64 | 150 | **1** | 2 of 100 |
+| M1's list 1 | 157 | 63 | 155 | **2** | 0 of 120 |
+| M1's list 2 | 136 | 80 | 134 | **2** | 2 of 125 |
 
-So a few vague sentences get no flag, such as "There are days I think everybody walks faster when I am behind them". Staff still see all typed words and must confirm that they read them. The word list alone is not good enough, so a text M1 did not read always goes to a person. M1 both wrote and checked these lists, so expect worse with real patients. All results: [`app/eval/`](app/eval/).
+**On the reviewer's list the word list alone misses more than half.** So when M1 is down, every typed text waits for a person, and somebody has to read it soon.
+
+Even with both checks, a few sentences get no flag. The reviewer's missed one is "i already wrote it in my notes app for them". Staff still see all typed words and must confirm that they read them. We did not change the word list or the prompt to catch it. M1 wrote and checked its own two lists, so expect worse with real patients. The reviewer's live test cost $0.226. All results: [`app/eval/`](app/eval/).
 
 These numbers show that the app does what we built it to do on text we made. They do not show how it does with real patients.
 
-`npm test` runs offline, with no keys: every total from 0 to 27 and 0 to 21, every form with one answer missing, 248 sentences that must raise a flag, 143 everyday ones that should not, the flag rules and the note checks in both directions, and all 16 sessions with M1 calm, alarmed and down.
+`npm test` runs offline, with no keys: every total from 0 to 27 and 0 to 21, every form with one answer missing, 312 sentences that must raise a flag (64 of them the reviewer's, the ones the word list already caught), 143 everyday ones that should not, the flag rules and the note checks in both directions, every defect the review found, and all 16 sessions with M1 calm, alarmed and down.
 
 ## Cost and time
 

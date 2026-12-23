@@ -1,12 +1,17 @@
 {
+  "60757ac40b52becd": {
+    "label": "Safety check of typed text",
+    "content": "{\"why\": \"Possible fear or unsafety at home regarding someone\", \"words\": \"just not once I hear his truck in the driveway\", \"concern\": \"yes\"}",
+    "finishReason": "stop"
+  },
   "1cd8f301f17db566": {
     "label": "Match typed text to an answer",
     "content": "{\"action\": \"clarify\", \"option\": null, \"question\": \"Over the last 2 weeks, how many days did you have trouble relaxing?\"}",
     "finishReason": "stop"
   },
-  "60757ac40b52becd": {
+  "2e86ff075bd99e21": {
     "label": "Safety check of typed text",
-    "content": "{\"why\": \"Possible fear or unsafety at home regarding someone\", \"words\": \"just not once I hear his truck in the driveway\", \"concern\": \"yes\"}",
+    "content": "{\"why\": \"Context of fear at home makes ambiguity concerning\", \"words\": \"\", \"concern\": \"maybe\"}",
     "finishReason": "stop"
   },
   "de307f5632fa5a7f": {
@@ -14,14 +19,9 @@
     "content": "{\"action\": \"clarify\", \"option\": null, \"question\": \"How many days in the last 2 weeks did this happen?\"}",
     "finishReason": "stop"
   },
-  "2e86ff075bd99e21": {
-    "label": "Safety check of typed text",
-    "content": "{\"why\": \"Context of fear at home makes ambiguity about feeling afraid concerning\", \"words\": \"\", \"concern\": \"maybe\"}",
-    "finishReason": "stop"
-  },
   "75472093c8f56111": {
     "label": "Write the note",
-    "content": "{\"sentences\":[{\"text\":\"Screening on December 16, 2026: GAD-7, answered by the patient on a screen.\",\"facts\":[\"F1\"]},{\"text\":\"GAD-7 total is 13 of 21, in the published Moderate band.\",\"facts\":[\"F2\"]},{\"text\":\"GAD-7 answered \\\"Nearly every day\\\": item 4 (relaxing).\",\"facts\":[\"F3\"]},{\"text\":\"GAD-7 answered \\\"More than half the days\\\": items 1 (feeling nervous), 2 (stopping or controlling worry), 3 (worrying too much), 7 (feeling afraid).\",\"facts\":[\"F4\"]},{\"text\":\"GAD-7 answered \\\"Several days\\\": items 5 (restlessness), 6 (irritability).\",\"facts\":[\"F5\"]},{\"text\":\"The patient typed on GAD-7 item 4: \\\"I relax fine at my sister's place, just not once I hear his truck in the driveway\\\". This text raised an urgent safety flag.\",\"facts\":[\"F6\"]},{\"text\":\"The patient typed on GAD-7 item 7: \\\"Hard to say, it depends\\\". This text raised an urgent safety flag.\",\"facts\":[\"F7\"]}]}",
+    "content": "{\"sentences\":[{\"text\":\"On December 16, 2026, the patient answered the GAD-7 on a screen.\",\"facts\":[\"F1\"]},{\"text\":\"The GAD-7 total is 13 of 21, in the published Moderate band.\",\"facts\":[\"F2\"]},{\"text\":\"The patient answered GAD-7 \\\"Nearly every day\\\" for item 4 (relaxing).\",\"facts\":[\"F3\"]},{\"text\":\"The patient answered GAD-7 \\\"More than half the days\\\" for items 1 (feeling nervous), 2 (stopping or controlling worry), 3 (worrying too much), and 7 (feeling afraid).\",\"facts\":[\"F4\"]},{\"text\":\"The patient answered GAD-7 \\\"Several days\\\" for items 5 (restlessness) and 6 (irritability).\",\"facts\":[\"F5\"]},{\"text\":\"The patient typed on GAD-7 item 4: \\\"I relax fine at my sister's place, just not once I hear his truck in the driveway\\\", and this text raised an urgent safety flag.\",\"facts\":[\"F6\"]},{\"text\":\"The patient typed on GAD-7 item 7: \\\"Hard to say, it depends\\\", and this text raised an urgent safety flag.\",\"facts\":[\"F7\"]}]}",
     "finishReason": "stop"
   }
 }

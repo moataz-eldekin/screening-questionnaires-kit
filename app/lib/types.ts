@@ -90,6 +90,10 @@ export type TypedText = {
   matched: string[];
   /** The text tries to give an AI instructions. */
   instruction: boolean;
+  /** Longer than M1 may read. The word list checked all of it, M1 only the beginning, so a person has to read it. */
+  partly?: boolean;
+  /** Sent after the questions had ended. */
+  late?: boolean;
   reader: ReaderState;
   readerWords?: string;
   readerNote?: string;
@@ -127,7 +131,7 @@ export type Resolution = { action: ResolutionAction; note: string; by: string; a
 /** One thing the note may use, written by plain code. */
 export type Fact = {
   id: string;
-  kind: "date" | "total" | "partial" | "short" | "items" | "item9" | "item9_changed" | "declined" | "difficulty" | "words" | "flag" | "trend";
+  kind: "date" | "total" | "partial" | "short" | "items" | "item9" | "item9_changed" | "not_asked" | "declined" | "difficulty" | "words" | "flag" | "trend";
   instrument?: InstrumentKey;
   text: string;
   /** Words or numbers the sentence about this fact must hold, exactly. */
@@ -160,6 +164,9 @@ export type Note = {
   at: string;
 };
 
+/** The three buttons on the calm screen. */
+export type CalmChoice = "told" | "continue" | "stop";
+
 /**
  * open      the patient can answer
  * finished  every question was answered or declined
@@ -181,14 +188,17 @@ export type Screening = {
   plan: Plan;
   sample?: string;
   state: ScreeningState;
-  endedBy?: "patient" | "staff";
+  /** time = the patient screen closed after 24 hours with questions open. */
+  endedBy?: "patient" | "staff" | "time";
   endedAt?: string;
   answers: AnswerEvent[];
   typed: TypedText[];
   /** Flags the patient has already seen the calm screen for. */
   calmSeen: string[];
-  /** The clinician read everything the patient typed. Needed before signing. */
-  wordsRead?: { by: string; at: string };
+  /** What the patient pressed on the calm screen. For staff to see. It proves nothing and closes no flag. */
+  calmChoices?: Array<{ choice: CalmChoice; at: string }>;
+  /** The typed texts a clinician says they read. All of them are needed before signing. */
+  wordsRead?: { by: string; at: string; ids: string[] };
   resolutions: Record<string, Resolution>;
   earlier: EarlierScore[];
   note?: Note;

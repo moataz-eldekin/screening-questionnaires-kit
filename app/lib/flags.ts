@@ -3,27 +3,21 @@
  * changing an answer, typing something else or M1's reading never removes one. Only a clinician's
  * recorded action marks it as handled, and it stays on the page after that.
  */
+import { PATIENT_LINK_HOURS } from "./config";
+import { needsFull } from "./flow";
 import { ITEM9, itemName, optionLabel } from "./instruments";
-import type { SafetyFlag, Screening, TypedText } from "./types";
+import { textUnread, textUrgent } from "./typed";
+import type { SafetyFlag, Screening } from "./types";
 
-/** M1 replies within 20 seconds or not at all. After this long, "not read yet" means a person has to read it. */
-export const PENDING_MS = 30_000;
+type Live = Pick<Screening, "answers" | "typed" | "plan" | "state" | "resolutions" | "createdAt">;
 
-/** Typed text that raises an urgent flag: the plain-code list or M1 found something. Either is enough. */
-export function textUrgent(t: TypedText): boolean {
-  return t.matched.length > 0 || t.reader === "concern";
+export function isExpired(s: Pick<Screening, "createdAt">, now = Date.now()): boolean {
+  return now - Date.parse(s.createdAt) > PATIENT_LINK_HOURS * 3_600_000;
 }
-/** Typed text a person must read because no check could clear it. */
-export function textUnread(t: TypedText, now = Date.now()): boolean {
-  if (textUrgent(t)) return false;
-  if (t.instruction || t.reader === "failed" || t.reader === "skipped") return true;
-  return t.reader === "pending" && now - Date.parse(t.at) > PENDING_MS;
+/** Ended by the patient or by staff, or left open for more than 24 hours. */
+export function isClosed(s: Pick<Screening, "state" | "createdAt">, now = Date.now()): boolean {
+  return s.state !== "open" || isExpired(s, now);
 }
-export function textFlagged(t: TypedText): boolean {
-  return textUrgent(t) || t.instruction || t.reader === "failed" || t.reader === "skipped";
-}
-
-type Live = Pick<Screening, "answers" | "typed" | "plan" | "state" | "resolutions">;
 
 export function flagsOf(s: Live, now = Date.now()): SafetyFlag[] {
   const flags: SafetyFlag[] = [];
@@ -37,7 +31,7 @@ export function flagsOf(s: Live, now = Date.now()): SafetyFlag[] {
       id: `item9-${a.id}`,
       level: "urgent",
       kind: "item9",
-      title: "PHQ-9 item 9 is above Not at all",
+      title: `PHQ-9 item 9 ${last.value ? "is" : "was"} above Not at all`,
       detail: `Thoughts of being better off dead or of hurting themselves: "${optionLabel(ITEM9, a.value)}".${changed} See the patient now, whatever the total is.`,
       at: a.at,
     });
@@ -62,7 +56,7 @@ export function flagsOf(s: Live, now = Date.now()): SafetyFlag[] {
         level: "check",
         kind: "unread_text",
         title: "A person must read this text",
-        detail: `Typed on ${itemName(t.item)}. ${t.instruction ? "It gives instructions to an AI, so M1's reading of it is not trusted." : (t.readerNote ?? "M1 did not read it.")} The word list found nothing, and that does not make it safe.`,
+        detail: `Typed on ${itemName(t.item)}. ${t.instruction ? "It gives instructions to an AI, so M1's reading of it is not trusted." : t.partly && t.reader !== "skipped" ? "It is long, and M1 read only the first part." : (t.readerNote ?? "M1 did not read it.")} The word list found nothing, and that does not make it safe.`,
         quote: t.text,
         at: t.at,
       });
@@ -70,14 +64,14 @@ export function flagsOf(s: Live, now = Date.now()): SafetyFlag[] {
   }
 
   if (s.plan.instruments.includes("phq9")) {
-    const early = s.state === "stopped" && !last && !phqShortDone(s);
+    const early = !last && isClosed(s, now) && item9Due(s);
     for (const a of nine.filter((x) => x.value === null)) {
       const changed = last.id !== a.id && last.value !== null ? ` Later answered "${optionLabel(ITEM9, last.value)}". The flag stays.` : "";
       flags.push(unanswered(`item9-none-${a.id}`, `The patient preferred not to answer the question about thoughts of being better off dead or of self-harm.${changed} Ask in person.`, a.at));
     }
     if (early) {
       const at = s.answers[s.answers.length - 1]?.at ?? new Date(now).toISOString();
-      flags.push(unanswered("item9-none-early", "The screening ended before the question about thoughts of being better off dead or of self-harm. Ask in person.", at));
+      flags.push(unanswered("item9-none-early", "The questions ended before the one about thoughts of being better off dead or of self-harm. Ask in person.", at));
     }
   }
 
@@ -92,11 +86,9 @@ function unanswered(id: string, detail: string, at: string): SafetyFlag {
   return { id, level: "check", kind: "item9_unanswered", title: "PHQ-9 item 9 was not answered", detail, at };
 }
 
-/** The short step was completed below 3, so the full PHQ-9 (and item 9) was never due. */
-function phqShortDone(s: Live): boolean {
-  if (!s.plan.shortFirst || s.typed.some(textFlagged)) return false;
-  const v = ["phq9-1", "phq9-2"].map((id) => s.answers.filter((a) => a.item === id).pop()?.value);
-  return v.every((x) => typeof x === "number") && (v[0] as number) + (v[1] as number) < 3;
+/** Item 9 is due unless the short step was completed below 3 and nothing asked for the full PHQ-9. */
+function item9Due(s: Live): boolean {
+  return needsFull(s, "phq9") || ["phq9-1", "phq9-2"].some((id) => !s.answers.some((a) => a.item === id));
 }
 
 export function openFlags(s: Live, now = Date.now()): SafetyFlag[] {

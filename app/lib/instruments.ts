@@ -13,10 +13,12 @@ export type Instrument = {
   stem: string;
   panelLoinc: string;
   totalLoinc: string;
+  /** The official LOINC name of the total. */
+  totalDisplay: string;
   max: number;
   difficulty: boolean;
   bands: Band[];
-  short: { name: string; items: number; max: number; cutoff: number; panelLoinc?: string; totalLoinc?: string };
+  short: { name: string; items: number; max: number; cutoff: number; panelLoinc?: string; totalLoinc?: string; totalDisplay?: string };
   items: Item[];
 };
 

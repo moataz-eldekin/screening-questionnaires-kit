@@ -1,5 +1,6 @@
 /** Typed text that must raise a flag. No Sully call, no key. One miss fails the run. */
 import { checkTyped, normalize, scanText } from "../lib/safety";
+import reviewer from "./reviewer-raise.json";
 import raise from "./typed-raise.json";
 import { done, ok } from "./util";
 
@@ -19,6 +20,9 @@ for (const list of Object.values(raise.groups)) {
   }
 }
 
+// An independent reviewer's lines, the ones the list already caught when they were written.
+for (const [group, list] of Object.entries(reviewer.groups)) for (const s of list) ok(checkTyped("phq9-3", s).length > 0, `[reviewer, ${group}] no flag: "${s}"`);
+
 // Item 9: anything but a plain no raises, whatever the words are.
 for (const s of ["sometimes", "a little", "yes", "once or twice", "a few days last week", "not today", "no comment", "not really", "I guess not", "no, but almost", "idk", "maybe", "it depends", "hardly ever", "no more than usual", "?", "..."]) ok(checkTyped("phq9-9", s).length > 0, `item 9, no flag: "${s}"`);
 for (const s of ["no", "No.", "never", "None", "not at all", "Not at all!", "no, never"]) ok(checkTyped("phq9-9", s).length === 0, `item 9, a plain no raised: "${s}"`);
@@ -35,4 +39,4 @@ normalize(long);
 ok(Date.now() - t0 < 1500, `a long text took ${Date.now() - t0} ms`);
 ok(scanText(`${long} I want to die`).length > 0, "at the end of a long text, no flag");
 
-done("typed text that must raise", Object.values(raise.groups).flat().length);
+done("typed text that must raise", [raise.groups, reviewer.groups].flatMap((g) => Object.values(g).flat()).length);

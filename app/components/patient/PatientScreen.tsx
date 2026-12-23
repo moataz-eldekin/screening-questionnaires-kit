@@ -5,11 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { asAppError, api, postJson } from "@/lib/client";
 import type { PatientView } from "@/lib/patient";
 
-type Props = { token: string; clinic: string; maxChars: number; first: PatientView };
+type Props = { token: string; clinic: string; first: PatientView };
 
 const big = "w-full rounded-[16px] border px-5 py-4 text-left text-[20px] leading-snug transition disabled:opacity-60";
 
-export function PatientScreen({ token, clinic, maxChars, first }: Props) {
+export function PatientScreen({ token, clinic, first }: Props) {
   const [view, setView] = useState(first);
   const [started, setStarted] = useState(first.state !== "open" || first.review || (first.question?.number ?? 1) > 1);
   const [busy, setBusy] = useState(false);
@@ -18,6 +18,7 @@ export function PatientScreen({ token, clinic, maxChars, first }: Props) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [confirmStop, setConfirmStop] = useState(false);
+  const [told, setTold] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const seq = useRef(0);
   const settled = useRef(false);
@@ -45,12 +46,20 @@ export function PatientScreen({ token, clinic, maxChars, first }: Props) {
       setTyping(false);
       setText("");
     }
+    if (!next.calm) setTold(false);
     setView(next);
   }
 
   async function send(body: Record<string, unknown>) {
     // The second half of a double tap must not answer the question that just appeared.
     if (!settled.current) return;
+    // Words left in the box without pressing Send are sent too. They must not get lost.
+    if (q && !view.calm && !reading && text.trim()) {
+      const before = seq.current;
+      postJson<{ view: PatientView }>(url, { do: "type", item: q.item, text })
+        .then((r) => show(r.view, before))
+        .catch(() => setError("What you typed was not sent. If it is important, tell a staff member now."));
+    }
     const n = ++seq.current;
     setBusy(true);
     setError("");
@@ -83,6 +92,19 @@ export function PatientScreen({ token, clinic, maxChars, first }: Props) {
     }
   }
 
+  /** Saved for staff to see. The screen stays, so the patient picks what comes next. */
+  async function tellStaff() {
+    if (!settled.current) return;
+    setTold(true);
+    setError("");
+    try {
+      await postJson(url, { do: "calm", choice: "told" });
+    } catch (err) {
+      setTold(false);
+      setError(asAppError(err).message);
+    }
+  }
+
   async function goBack(item: string) {
     const n = ++seq.current;
     setError("");
@@ -104,6 +126,11 @@ export function PatientScreen({ token, clinic, maxChars, first }: Props) {
       {footer}
     </>
   );
+  const notice = view.notice ? (
+    <p role="status" className="rounded-[16px] border border-ink bg-paper px-5 py-4 text-[18px] font-medium">
+      {view.notice}
+    </p>
+  ) : null;
   const title = "font-serif text-[32px] leading-[1.15] tracking-[-0.03em] outline-none md:text-[40px]";
 
   if (view.calm) {
@@ -130,9 +157,19 @@ export function PatientScreen({ token, clinic, maxChars, first }: Props) {
             ))}
           </ul>
           {error ? <p role="alert" className="text-[16px] font-medium">{error}</p> : null}
-          <button type="button" disabled={busy} onClick={() => send({ do: "calm" })} className="rounded-full bg-sage px-6 py-4 text-[18px] font-medium disabled:opacity-60">
-            {calm.keepGoing}
+          <button type="button" disabled={busy || told} aria-pressed={told} onClick={tellStaff} className="rounded-full bg-sage px-6 py-4 text-[18px] font-medium disabled:opacity-60">
+            {calm.told}
           </button>
+          <div className="flex flex-wrap gap-3">
+            {view.state === "open" ? (
+              <button type="button" disabled={busy} onClick={() => send({ do: "calm", choice: "continue" })} className="flex-1 rounded-full border border-ink bg-paper px-6 py-3 text-[18px] font-medium disabled:opacity-60">
+                {calm.continue}
+              </button>
+            ) : null}
+            <button type="button" disabled={busy} onClick={() => send({ do: "calm", choice: "stop" })} className="flex-1 rounded-full border border-ink bg-paper px-6 py-3 text-[18px] font-medium disabled:opacity-60">
+              {calm.stop}
+            </button>
+          </div>
         </div>
       </>
     );
@@ -145,6 +182,7 @@ export function PatientScreen({ token, clinic, maxChars, first }: Props) {
           {view.state === "done" ? "Thank you" : "This page is closed"}
         </h1>
         <p className="text-[20px] leading-relaxed">{view.state === "done" ? "That was the last question. Please give this device back to a staff member. They will go over your answers with you." : "Please ask a staff member for help."}</p>
+        {notice}
       </>,
     );
   }
@@ -176,10 +214,17 @@ export function PatientScreen({ token, clinic, maxChars, first }: Props) {
           Those are all the questions
         </h1>
         <p className="text-[20px] leading-relaxed">Press Finish to send your answers to your care team.</p>
+        {notice}
         {error ? <p role="alert" className="text-[16px] font-medium">{error}</p> : null}
         <button type="button" disabled={busy} onClick={() => send({ do: "finish" })} className="rounded-full bg-sage px-6 py-4 text-[20px] font-medium disabled:opacity-60">
           Finish
         </button>
+        {view.previous ? (
+          <button type="button" disabled={busy} onClick={() => goBack(view.previous!)} className="inline-flex items-center gap-2 self-start text-[18px] underline-offset-4 hover:underline">
+            <ArrowLeft aria-hidden className="h-5 w-5" strokeWidth={1.5} />
+            Back
+          </button>
+        ) : null}
       </>,
     );
   }
@@ -208,6 +253,7 @@ export function PatientScreen({ token, clinic, maxChars, first }: Props) {
         </h1>
       </div>
 
+      {notice}
       {suggested ? (
         <p role="status" className="rounded-[16px] border border-ink bg-paper px-5 py-4 text-[18px]">
           From your words, maybe <strong className="font-semibold">{suggested.label}</strong>. Tap the answer that is right for you.
@@ -236,7 +282,7 @@ export function PatientScreen({ token, clinic, maxChars, first }: Props) {
           <label htmlFor="own-words" className="text-[18px] font-medium">
             In your own words
           </label>
-          <textarea id="own-words" rows={3} maxLength={maxChars} value={text} onChange={(e) => setText(e.target.value)} className="w-full rounded-[16px] border border-silver bg-paper px-5 py-4 text-[20px] leading-snug" />
+          <textarea id="own-words" rows={3} value={text} onChange={(e) => setText(e.target.value)} className="w-full rounded-[16px] border border-silver bg-paper px-5 py-4 text-[20px] leading-snug" />
           <p className="text-[16px] text-graphite">Your care team can read this. You still tap an answer above.</p>
           <button type="button" disabled={reading || !text.trim()} onClick={sendText} className="self-start rounded-full border border-ink bg-paper px-6 py-3 text-[18px] font-medium disabled:opacity-60">
             {reading ? "One moment" : "Send"}
@@ -261,7 +307,7 @@ export function PatientScreen({ token, clinic, maxChars, first }: Props) {
           </span>
         ) : (
           <button type="button" onClick={() => setConfirmStop(true)} className="text-graphite underline underline-offset-4">
-            {view.crisis.calm.stop}
+            Stop the questions
           </button>
         )}
       </div>

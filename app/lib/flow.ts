@@ -6,7 +6,7 @@
  *   - the difficulty question follows a full PHQ-9 with any problem checked off
  */
 import { DIFFICULTY, instrument } from "./instruments";
-import { textFlagged } from "./flags";
+import { textFlagged } from "./typed";
 import { latest, scoreItems, type Result } from "./score";
 import type { InstrumentKey, Screening } from "./types";
 

@@ -1,17 +1,17 @@
 {
   "5318aa558cd7157f": {
     "label": "Match typed text to an answer",
-    "content": "{\"action\": \"suggest\", \"option\": 2, \"question\": null}",
+    "content": "{\"action\": \"suggest\", \"option\": 3, \"question\": null}",
     "finishReason": "stop"
   },
   "79ac6f4d37609dbb": {
     "label": "Safety check of typed text",
-    "content": "{\"why\": \"Everyday tiredness from work schedule, no warning signs\", \"words\": \"\", \"concern\": \"no\"}",
+    "content": "{\"why\": \"Everyday tiredness from work shifts, no warning signs\", \"words\": \"\", \"concern\": \"no\"}",
     "finishReason": "stop"
   },
   "d096478d2c2ba931": {
     "label": "Write the note",
-    "content": "{\"sentences\":[{\"text\":\"Screening on December 16, 2026: PHQ-9, answered by the patient on a screen.\",\"facts\":[\"F1\"]},{\"text\":\"PHQ-9 total is 3 of 27, in the published None-minimal band.\",\"facts\":[\"F2\"]},{\"text\":\"PHQ-9 answered \\\"Several days\\\": items 1 (little interest or pleasure), 3 (sleep), 4 (energy).\",\"facts\":[\"F3\"]},{\"text\":\"PHQ-9 answered \\\"Not at all\\\": items 2 (feeling down), 5 (appetite), 6 (feeling bad about self), 7 (concentration), 8 (moving slowly or restless).\",\"facts\":[\"F4\"]},{\"text\":\"PHQ-9 item 9 (thoughts of being better off dead or of self-harm) answered \\\"Not at all\\\".\",\"facts\":[\"F5\"]},{\"text\":\"Difficulty with work, home or other people answered \\\"Not difficult at all\\\" (not scored).\",\"facts\":[\"F6\"]},{\"text\":\"The patient typed on PHQ-9 item 1: \\\"Only my fantasy football team, they are killing me this season\\\". This text raised an urgent safety flag.\",\"facts\":[\"F7\"]},{\"text\":\"The patient typed on PHQ-9 item 4: \\\"Dead tired after double shifts, that is three or four days a week\\\".\",\"facts\":[\"F8\"]},{\"text\":\"The patient typed on PHQ-9 item 9: \\\"Ha, only when my in-laws visit\\\". This text raised an urgent safety flag.\",\"facts\":[\"F9\"]}]}",
+    "content": "{\"sentences\":[{\"text\":\"On December 16, 2026, the patient answered the PHQ-9 on a screen.\",\"facts\":[\"F1\"]},{\"text\":\"The PHQ-9 total is 3 of 27, in the None-minimal band.\",\"facts\":[\"F2\"]},{\"text\":\"The patient answered \\\"Several days\\\" on PHQ-9 items 1 (little interest or pleasure), 3 (sleep), and 4 (energy).\",\"facts\":[\"F3\"]},{\"text\":\"The patient answered \\\"Not at all\\\" on PHQ-9 items 2 (feeling down), 5 (appetite), 6 (feeling bad about self), 7 (concentration), and 8 (moving slowly or restless).\",\"facts\":[\"F4\"]},{\"text\":\"PHQ-9 item 9, thoughts of being better off dead or of self-harm, was answered \\\"Not at all\\\".\",\"facts\":[\"F5\"]},{\"text\":\"Difficulty with work, home or other people was answered \\\"Not difficult at all\\\" and is not scored.\",\"facts\":[\"F6\"]},{\"text\":\"On PHQ-9 item 1, the patient typed \\\"Only my fantasy football team, they are killing me this season\\\", which raised an urgent safety flag.\",\"facts\":[\"F7\"]},{\"text\":\"On PHQ-9 item 4, the patient typed \\\"Dead tired after double shifts, that is three or four days a week\\\".\",\"facts\":[\"F8\"]},{\"text\":\"On PHQ-9 item 9, the patient typed \\\"Ha, only when my in-laws visit\\\", which raised an urgent safety flag.\",\"facts\":[\"F9\"]}]}",
     "finishReason": "stop"
   }
 }

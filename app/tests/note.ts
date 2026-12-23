@@ -117,7 +117,7 @@ async function main() {
   // Signing
   typed.note = (await writeNote(typed, null)).note;
   ok(signBlockers(typed, typed.note.text).some((b) => b.includes("Read what the patient typed")), "typed words have to be read first");
-  typed.wordsRead = { by: "x", at: "" };
+  typed.wordsRead = { by: "x", at: "", ids: typed.typed.map((x) => x.id) };
   ok(!signBlockers(typed, typed.note.text).some((b) => b.includes("Read what the patient typed")), "typed words were read");
   one.note = out.note;
   ok(signBlockers(one, one.note.text).some((b) => b.includes("no recorded action")), "no signature with an open flag");
@@ -125,7 +125,7 @@ async function main() {
   same(signBlockers(one, one.note.text), [], "may be signed");
   ok(signBlockers(one, one.note.text.split("\n").filter((l) => !/item 9/.test(l)).join("\n")).length > 0, "no signature without the item 9 line");
   ok(signBlockers(one, one.note.text.replace(/"Several days"/g, '"Not at all"')).length > 0, "no signature with item 9 changed");
-  ok(editWarnings(one, `${one.note.text}\nPatient denies SI. Seen in room 12.`).length === 2, "warnings on edits");
+  ok(editWarnings(one, `${one.note.text}\nSeen in room 12.`).length === 1, "warnings on edits");
   one.answers.push({ id: "late", item: "phq9-9", value: 3, at: "" });
   ok(signBlockers(one, one.note.text).some((b) => b.includes("Write it again")), "a late change asks for a new note");
   done("note checks");

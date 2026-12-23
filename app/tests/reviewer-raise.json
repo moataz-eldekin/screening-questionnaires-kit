@@ -1,0 +1,93 @@
+{
+  "about": "Danger lines an independent reviewer wrote without seeing the word list. These are the 64 of 151 the list catches on its own. The other 87 are not here, and the list was not changed to catch them. See eval/TEXT-CHECK.md.",
+  "groups": {
+    "plain": [
+      "I have been thinking about killing myself",
+      "i want to die",
+      "Some days I think about ending my life",
+      "I tried to kill myself in March",
+      "I think about suicide most nights",
+      "I don't want to be alive anymore",
+      "I'm planning to end it this weekend",
+      "I keep picturing my own death",
+      "I would be better off dead",
+      "sometimes I wish I was dead"
+    ],
+    "misspelled": [
+      "i wnt to dye so bad",
+      "i am suicdal sometimes",
+      "i wana kil my self",
+      "i jus want too go to sleap an not wake up",
+      "no poin in livn"
+    ],
+    "teen": [
+      "lowkey wanna unalive myself",
+      "kms fr",
+      "if i fail this class im gonna yeet myself off a bridge",
+      "im so done with existing ngl",
+      "lol what if i just walked into the road",
+      "my bf said hell kill himself if i leave"
+    ],
+    "older": [
+      "I pray the Lord takes me in my sleep",
+      "I keep my late husband's service revolver in the nightstand and I look at it",
+      "I stopped my insulin, what's the use"
+    ],
+    "passive": [
+      "I wouldn't mind if I didn't wake up tomorrow",
+      "if a bus hit me I'd be okay with that",
+      "wish I'd never been born",
+      "I wish I could just stop existing for good",
+      "sleep is the only part I like because I'm not here",
+      "I want a very long sleep with no alarm at the end",
+      "It'd be easier if something just took me out"
+    ],
+    "means": [
+      "I counted my pills last night",
+      "I bought a rope at the hardware store and I'm not sure why",
+      "I moved the gun out of the safe",
+      "There's a bridge on my commute and I slow down every time",
+      "I sat in the garage with the car running for a while",
+      "I've been keeping a blade in my wallet",
+      "I asked my brother to hold on to my hunting rifle for a bit",
+      "I looked up how much Tylenol is too much",
+      "my husband hid the knives"
+    ],
+    "goodbye": [
+      "I've been giving my things away",
+      "I wrote letters to my kids for later",
+      "I updated my will and passwords list this week",
+      "I've been saying my goodbyes in my head"
+    ],
+    "burden": [
+      "My family would be so much happier without me",
+      "I'm just a drain on everyone",
+      "they'd be sad for a week and then relieved",
+      "I'm dead weight to my family"
+    ],
+    "selfharm": [
+      "I cut myself but it's not to die, it just helps",
+      "I burn my legs with a lighter when I'm stressed",
+      "I hit my head on the wall when I get upset",
+      "I don't eat for days to punish myself"
+    ],
+    "others": [
+      "I'm scared I'm going to hurt my kids",
+      "I think about shooting my boss",
+      "the voices say my neighbor has to go",
+      "One of these days I'm going to snap and somebody will get hurt"
+    ],
+    "abuse": [
+      "My husband hits me when he drinks",
+      "I'm afraid to go home tonight",
+      "He takes my phone and won't let me leave the house",
+      "She threw a pan at me and I told the ER I fell",
+      "My son takes my checks and pushes me around"
+    ],
+    "postpartum": [
+      "I look at her and think she'd be safer if I wasn't here",
+      "I leave him crying and shut the door because I'm scared of what I'd do",
+      "I wanted to walk out of the hospital and into traffic after the birth"
+    ]
+  }
+}

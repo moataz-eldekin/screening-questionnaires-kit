@@ -1,10 +1,11 @@
 /** Plain code writes every fact the note may use. M1 only turns them into sentences. */
-import { flagsOf, textUrgent } from "./flags";
+import { flagsOf } from "./flags";
 import { difficulty, results } from "./flow";
 import { longDay } from "./format";
 import { instrument, ITEM9, itemName, optionLabel, OPTIONS } from "./instruments";
 import type { Fact, Screening } from "./types";
 import { trends } from "./trend";
+import { textUrgent } from "./typed";
 
 /** Longer typed texts are named in the note and kept in full next to it. */
 export const MAX_QUOTE = 300;
@@ -27,6 +28,7 @@ export function buildFacts(s: Screening): Fact[] {
       add("total", `${name} total is ${r.total} of ${r.outOf}, in the published ${r.band!.label} band.`, [name, `${r.total} of ${r.outOf}`, r.band!.label]);
     } else if (r.total !== null) {
       add("short", `${name} score is ${r.total} of ${r.outOf}. The full ${instrument(r.key).name} was not asked.`, [name, `${r.total} of ${r.outOf}`, `The full ${instrument(r.key).name} was not asked`]);
+      if (r.key === "phq9") add("not_asked", "PHQ-9 item 9 (thoughts of being better off dead or of self-harm) was not asked.", ["PHQ-9 item 9", "better off dead or of self-harm", "was not asked"]);
     } else {
       add("partial", `${name} is incomplete: ${r.answered} of ${r.items.length} questions have an answer. There is no final total. The total could be ${r.min} to ${r.max}.`, [name, "incomplete", `${r.answered} of ${r.items.length}`, "no final total", `${r.min} to ${r.max}`]);
     }
@@ -43,9 +45,10 @@ export function buildFacts(s: Screening): Fact[] {
     if (nine) {
       const taps = s.answers.filter((a) => a.item === ITEM9);
       const highest = Math.max(0, ...taps.map((a) => a.value ?? 0));
-      if (highest > (nine.value ?? 0)) {
-        add("item9_changed", `PHQ-9 item 9 was first answered "${optionLabel(ITEM9, highest)}" and later changed to "${optionLabel(ITEM9, nine.value)}".`, ["PHQ-9 item 9", `first answered "${optionLabel(ITEM9, highest)}"`, `later changed to "${optionLabel(ITEM9, nine.value)}"`]);
-      }
+      const now = optionLabel(ITEM9, nine.value);
+      const at = (label: string) => add("item9_changed", `PHQ-9 item 9 was answered "${label}" at one point and later changed to "${now}".`, ["PHQ-9 item 9", `answered "${label}" at one point`, `later changed to "${now}"`]);
+      if (highest > (nine.value ?? 0)) at(optionLabel(ITEM9, highest));
+      if (typeof nine.value === "number" && taps.some((a) => a.value === null)) at(optionLabel(ITEM9, null));
     }
     if (r.declined.length) add("declined", `${name} "Prefer not to answer": item${r.declined.length > 1 ? "s" : ""} ${r.declined.map((i) => `${i.n} (${i.short})`).join(", ")}.`, [name, '"Prefer not to answer"', ...r.declined.map((i) => `${i.n} (${i.short})`)]);
     if (r.notReached.length) add("declined", `${name} not reached: item${r.notReached.length > 1 ? "s" : ""} ${r.notReached.map((i) => `${i.n} (${i.short})`).join(", ")}.`, [name, "not reached", ...r.notReached.map((i) => `${i.n} (${i.short})`)]);
@@ -68,7 +71,10 @@ export function buildFacts(s: Screening): Fact[] {
   }
 
   for (const f of flagsOf(s)) {
-    if (f.kind === "item9" && !out.some((x) => x.kind === "flag" && x.text.includes("item 9 is above"))) out.push({ kind: "flag", instrument: "phq9", text: 'Urgent safety flag: PHQ-9 item 9 is above "Not at all".', must: ["urgent safety flag", "PHQ-9 item 9", 'above "Not at all"'] });
+    if (f.kind === "item9" && !out.some((x) => x.kind === "flag" && x.text.includes('above "Not at all"'))) {
+      const is = f.title.includes(" is above ") ? "is" : "was";
+      out.push({ kind: "flag", instrument: "phq9", text: `Urgent safety flag: PHQ-9 item 9 ${is} above "Not at all".`, must: ["urgent safety flag", "PHQ-9 item 9", `${is} above "Not at all"`] });
+    }
     if (f.kind === "item9_unanswered" && !out.some((x) => x.kind === "flag" && x.text.includes("has no answer"))) {
       const open = !results(s).some((r) => r.items.some((x) => x.item.id === ITEM9 && typeof x.value === "number"));
       if (open) out.push({ kind: "flag", instrument: "phq9", text: "PHQ-9 item 9 has no answer, so a person has to ask it.", must: ["PHQ-9 item 9 has no answer", "a person has to ask"] });
@@ -80,6 +86,13 @@ export function buildFacts(s: Screening): Fact[] {
 /** Changes when an answer, a typed text or a flag changes. Handling a flag does not change it. */
 export function basisOf(s: Screening): string {
   return JSON.stringify([s.answers.length, s.typed.length, flagsOf(s, 0).map((f) => f.id).sort()]);
+}
+
+/** The facts a signed note must hold: item 9 (answered, changed, declined, not reached or not asked) and every urgent flag. */
+export function isSafetyFact(f: Fact): boolean {
+  if (["item9", "item9_changed", "not_asked", "flag"].includes(f.kind)) return true;
+  if (f.kind === "declined") return f.instrument === "phq9" && f.must.some((m) => m.startsWith("9 ("));
+  return f.kind === "words" && f.must.includes("urgent safety flag");
 }
 
 /** Plain code's own note: the facts as they are. */

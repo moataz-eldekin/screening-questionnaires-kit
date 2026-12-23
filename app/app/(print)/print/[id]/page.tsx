@@ -2,27 +2,13 @@ import { notFound } from "next/navigation";
 import { PrintBar } from "@/components/screening/PrintBar";
 import { canView, requirePageUser } from "@/lib/auth";
 import { getClinic } from "@/lib/clinic";
-import { ACTIONS, totalText } from "@/lib/exports";
+import { ACTIONS, toText } from "@/lib/exports";
 import { flagsOf } from "@/lib/flags";
 import { difficulty, results } from "@/lib/flow";
 import { formatDate, longDay } from "@/lib/format";
 import { itemName, NOT_ENDORSED, NOTICE, optionLabel } from "@/lib/instruments";
 import { getScreening } from "@/lib/store";
-import type { Screening } from "@/lib/types";
-
-/** The same page as plain text, for the Copy button. */
-function asText(s: Screening): string {
-  const flags = flagsOf(s);
-  return [
-    `${s.patient.name}${s.patient.dob ? `, born ${longDay(s.patient.dob)}` : ""}`,
-    `Screening on ${longDay(s.date)}`,
-    ...(flags.length ? ["", "SAFETY FLAGS", ...flags.map((f) => `- ${f.level === "urgent" ? "URGENT" : "To check"}: ${f.title}. ${f.detail}${f.quote ? ` "${f.quote}"` : ""} ${f.resolution ? `${ACTIONS[f.resolution.action]}. ${f.resolution.note} (${f.resolution.by})` : "NO ACTION RECORDED YET."}`)] : []),
-    ...results(s).flatMap((r) => ["", `${r.name}: ${totalText(r)}`, ...r.items.map((x) => `${x.item.n}. ${x.item.text}: ${optionLabel(x.item.id, x.value)}`)]),
-    ...(difficulty(s) !== undefined ? [`Difficulty (not scored): ${optionLabel("difficulty", difficulty(s))}`] : []),
-    ...(s.note ? ["", `NOTE${s.signed ? "" : " (DRAFT, NOT SIGNED)"}`, s.note.text] : []),
-    ...(s.signed ? [`Signed by ${s.signed.by}`] : []),
-  ].join("\n");
-}
+import { reviewMark } from "@/lib/typed";
 
 export default async function PrintPage({ params }: PageProps<"/print/[id]">) {
   const user = await requirePageUser();
@@ -33,7 +19,8 @@ export default async function PrintPage({ params }: PageProps<"/print/[id]">) {
   const d = difficulty(s);
   return (
     <main className="mx-auto flex w-full max-w-[820px] flex-col gap-6 px-6 py-8 text-[14px] print:max-w-none print:gap-4 print:p-0 print:text-[11pt]">
-      <PrintBar text={asText(s)} backHref={`/screenings/${s.id}`} />
+      <PrintBar text={toText(s)} backHref={`/screenings/${s.id}`} />
+      {s.signed ? null : <p className="border border-ink px-3 py-1 text-center font-semibold">DRAFT, NOT SIGNED</p>}
       <header className="flex items-start justify-between gap-6 border-b border-ink pb-4">
         <div>
           <p className="text-[18px] font-medium">{clinic.name}</p>
@@ -84,10 +71,10 @@ export default async function PrintPage({ params }: PageProps<"/print/[id]">) {
       ))}
       {s.typed.length ? (
         <section>
-          <h2 className="mb-1 text-[16px] font-semibold">What the patient typed (word for word{s.wordsRead ? `, read by ${s.wordsRead.by}` : ", not reviewed"})</h2>
+          <h2 className="mb-1 text-[16px] font-semibold">What the patient typed, word for word</h2>
           {s.typed.map((t) => (
             <p key={t.id} className="mt-1 whitespace-pre-wrap">
-              {itemName(t.item)}: &quot;{t.text}&quot;
+              {itemName(t.item)}: &quot;{t.text}&quot; <span className="font-medium">({reviewMark(s, t)})</span>
             </p>
           ))}
         </section>

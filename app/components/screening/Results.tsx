@@ -1,10 +1,10 @@
 import { Badge } from "@/components/ui/Badge";
 import { difficulty, mismatches, results } from "@/lib/flow";
 import { formatDay } from "@/lib/format";
-import { textUnread, textUrgent } from "@/lib/flags";
 import { instrument, ITEM9, itemName, itemText, optionLabel } from "@/lib/instruments";
 import type { Result } from "@/lib/score";
 import { changeWords, history } from "@/lib/trend";
+import { reviewMark, textReviewed, textUnread, textUrgent } from "@/lib/typed";
 import type { Screening, TypedText } from "@/lib/types";
 import { MarkRead } from "./MarkRead";
 import { Panel } from "./Panel";
@@ -98,7 +98,7 @@ function Trend({ s, r }: { s: Screening; r: Result }) {
 const readerLine = (t: TypedText): string => {
   if (t.matched.length) return `Urgent flag from the word list (${t.matched.join(", ")}). M1 was not asked.`;
   if (t.reader === "concern") return `Urgent flag from M1${t.readerNote ? `: ${t.readerNote}` : ""}.`;
-  if (textUnread(t)) return `For a person to read. ${t.instruction ? "It talks to an AI." : (t.readerNote ?? "")}`;
+  if (textUnread(t)) return `For a person to read. ${t.instruction ? "It talks to an AI." : t.partly && t.reader !== "skipped" ? "It is long, and M1 read only the first part." : (t.readerNote ?? "")}`;
   if (t.reader === "pending") return "M1 is reading it.";
   return "The word list and M1 raised no flag. That does not make it safe: please read it.";
 };
@@ -108,7 +108,7 @@ export function TypedWords({ s, canWrite }: { s: Screening; canWrite: boolean })
   const off = mismatches(s);
   return (
     <Panel title="What the patient typed">
-      <p className="-mt-3 text-[15px] text-graphite">Word for word. {s.wordsRead ? `Read by ${s.wordsRead.by}.` : "Not reviewed by anyone yet."} Typed words never change a score.</p>
+      <p className="-mt-3 text-[15px] text-graphite">Word for word. Typed words never change a score.</p>
       <ul className="flex flex-col">
         {s.typed.map((t) => {
           const last = s.answers.filter((a) => a.item === t.item).pop();
@@ -119,6 +119,7 @@ export function TypedWords({ s, canWrite }: { s: Screening; canWrite: boolean })
                 <span>
                   On {itemName(t.item)}: {itemText(t.item)}
                 </span>
+                <span className="font-medium text-ink">({reviewMark(s, t)})</span>
                 {textUrgent(t) ? <span className="rounded-[30px] bg-ink px-3 py-1 text-[12px] font-medium text-paper">Urgent</span> : textUnread(t) ? <span className="rounded-[30px] border border-ink px-3 py-1 text-[12px] font-medium text-ink">To check</span> : null}
               </div>
               <blockquote className="border-l-2 border-ink pl-4 text-[18px] whitespace-pre-wrap">{t.text}</blockquote>
@@ -131,7 +132,7 @@ export function TypedWords({ s, canWrite }: { s: Screening; canWrite: boolean })
           );
         })}
       </ul>
-      {canWrite && !s.wordsRead && s.state !== "open" ? <MarkRead id={s.id} /> : null}
+      {canWrite && s.state !== "open" && s.typed.some((t) => !textReviewed(s, t)) ? <MarkRead id={s.id} texts={s.typed.map((t) => t.id)} /> : null}
     </Panel>
   );
 }

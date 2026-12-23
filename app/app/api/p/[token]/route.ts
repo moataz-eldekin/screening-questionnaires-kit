@@ -4,7 +4,7 @@ import { errorResponse, readJsonBody } from "@/lib/http";
 import { addTyped, applyReading, calmDone, finish, patientView, PatientError, readTyped, stop, tap } from "@/lib/patient";
 import { loadSample } from "@/lib/samples";
 import { getScreeningByToken, updateScreening } from "@/lib/store";
-import type { Screening, TypedText } from "@/lib/types";
+import type { CalmChoice, Screening, TypedText } from "@/lib/types";
 
 export const maxDuration = 60;
 type Context = RouteContext<"/api/p/[token]">;
@@ -20,8 +20,9 @@ export async function GET(request: Request, { params }: Context) {
 /**
  * POST /api/p/<token>: one thing the patient does.
  *   {do: "tap", item, value}   value 0 to 3, or null for "Prefer not to answer"
- *   {do: "type", item, text}   saved and checked by the word list first, then read by M1
- *   {do: "calm"} {do: "finish"} {do: "stop"}
+ *   {do: "type", item, text}   saved and checked by the word list first, then read by M1. Never refused, also not after the end
+ *   {do: "calm", choice}        told, continue or stop. No choice handles a flag
+ *   {do: "finish"} {do: "stop"}
  */
 export async function POST(request: Request, { params }: Context) {
   const found = await getScreeningByToken((await params).token);
@@ -48,7 +49,11 @@ export async function POST(request: Request, { params }: Context) {
         }
         break;
       case "calm":
-        s = await change(calmDone);
+        if (!["told", "continue", "stop"].includes(String(body.choice))) throw new PatientError("Press one of the buttons.");
+        s = await change((x) => {
+          calmDone(x, body.choice as CalmChoice);
+          if (body.choice === "stop" && x.state === "open") stop(x, "patient");
+        });
         break;
       case "finish":
         s = await change((x) => finish(x));
@@ -59,7 +64,7 @@ export async function POST(request: Request, { params }: Context) {
       default:
         return errorResponse({ title: "Not understood", message: "Reload the page and try again." });
     }
-    return NextResponse.json({ view: patientView(s, body.do === "type" ? item : undefined) });
+    return NextResponse.json({ view: patientView(s, body.do === "type" ? item : undefined, typed?.id) });
   } catch (err) {
     if (err instanceof PatientError) return errorResponse({ title: "Please check", message: err.message }, 409);
     throw err;

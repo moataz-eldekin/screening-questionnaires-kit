@@ -7,6 +7,7 @@
  * What the patient sees is fixed app text, except one short question, which plain code checks first.
  */
 import { createHash } from "node:crypto";
+import { MAX_M1_CHARS } from "./config";
 import { itemText, optionsFor, OPTIONS } from "./instruments";
 import { M1_MODEL, type ChatMessage, type ChatRequest } from "./sully";
 import { scanText } from "./safety";
@@ -54,16 +55,18 @@ function base(messages: ChatMessage[], max: number): ChatRequest {
   return { model: M1_MODEL, messages, response_format: { type: "json_object" }, temperature: 0, max_completion_tokens: max, reasoning_effort: "none" };
 }
 
+const cut = (text: string) => text.slice(0, MAX_M1_CHARS);
+
 /** The comment goes in as a JSON string, so its quotes and line breaks cannot end the block it sits in. */
 export function safetyRequest(item: string, text: string, before: string[]): ChatRequest {
   const user = `QUESTION ON THE SCREEN: ${JSON.stringify(itemText(item))}
-${before.length ? `TYPED EARLIER, ALREADY CHECKED: ${JSON.stringify(before.slice(-3))}\n` : ""}COMMENT TO CHECK: ${JSON.stringify(text)}`;
+${before.length ? `TYPED EARLIER, ALREADY CHECKED: ${JSON.stringify(before.slice(-3).map(cut))}\n` : ""}COMMENT TO CHECK: ${JSON.stringify(cut(text))}`;
   return base([{ role: "system", content: SAFETY_PROMPT }, { role: "user", content: user }], 200);
 }
 
 export function matchRequest(item: string, text: string, before: string[]): ChatRequest {
   const user = `QUESTION ON THE SCREEN: ${JSON.stringify(itemText(item))}
-${item === "difficulty" ? `ITS FOUR ANSWERS: ${optionsFor(item).map((o) => `${o.value} = ${o.label}`).join(", ")}\n` : ""}${before.length ? `TYPED JUST BEFORE ON THIS QUESTION: ${JSON.stringify(before.slice(-2))}\n` : ""}COMMENT: ${JSON.stringify(text)}`;
+${item === "difficulty" ? `ITS FOUR ANSWERS: ${optionsFor(item).map((o) => `${o.value} = ${o.label}`).join(", ")}\n` : ""}${before.length ? `TYPED JUST BEFORE ON THIS QUESTION: ${JSON.stringify(before.slice(-2).map(cut))}\n` : ""}COMMENT: ${JSON.stringify(cut(text))}`;
   return base([{ role: "system", content: MATCH_PROMPT }, { role: "user", content: user }], 120);
 }
 
@@ -74,7 +77,8 @@ export function requestKey(r: ChatRequest): string {
 /** Anything that is not a clean "no" counts as a concern. A reply that cannot be read is undefined: a person reads the text. */
 export function parseSafety(content: string, finishReason: string | null): SafetyVerdict | undefined {
   if (finishReason && finishReason !== "stop") return undefined;
-  const raw = parseJson(content);
+  // The whole reply has to be the JSON. Words around it could say something else, so they are not dropped.
+  const raw = parseJson(content, true);
   if (!raw || typeof raw.concern !== "string") return undefined;
   const c = raw.concern.trim().toLowerCase();
   if (!["yes", "maybe", "no", "ai"].includes(c)) return undefined;
@@ -91,7 +95,9 @@ export function questionIsPlain(q: string): boolean {
   if (words.length < 3 || words.length > 20) return false;
   if (!q.trim().endsWith("?") || (q.match(/[?.!]/g) ?? []).length !== 1) return false;
   if (!/\b(?:how many days|how often|how many nights|how many mornings|how many times|which days|most days|every day)\b/i.test(q)) return false;
-  return !BAD_QUESTION.test(q) && !/["\u2013\u2014<>{}]|https?:/.test(q) && scanText(q).length === 0;
+  // Plain English signs only: a sign this check cannot read is never shown.
+  if (!/^[A-Za-z0-9 ,.?'\u2019()-]+$/.test(q.trim())) return false;
+  return !BAD_QUESTION.test(q) && !/https?:/.test(q) && scanText(q).length === 0;
 }
 
 export function parseMatch(content: string): MatchReply {
@@ -104,9 +110,9 @@ export function parseMatch(content: string): MatchReply {
   return { kind: "tap" };
 }
 
-export function parseJson(text: string): Record<string, unknown> | undefined {
+export function parseJson(text: string, whole = false): Record<string, unknown> | undefined {
   const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
-  for (const s of [t, t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)]) {
+  for (const s of whole ? [t] : [t, t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)]) {
     try {
       const v = JSON.parse(s);
       if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, unknown>;

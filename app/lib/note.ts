@@ -2,12 +2,14 @@
  * The note. M1 turns plain code's facts into sentences. Plain code then checks every sentence.
  * If a check fails, M1 gets one rewrite. If that fails too, the whole note is plain code's own wording.
  */
-import { flagsOf, textUnread } from "./flags";
-import { basisOf, buildFacts, codeSentences, NOT_A_DIAGNOSIS } from "./facts";
-import { INSTRUMENTS, ITEM9, optionLabel } from "./instruments";
+import { findDenial, plainLine } from "./denial";
+import { basisOf, buildFacts, codeSentences, isSafetyFact, NOT_A_DIAGNOSIS } from "./facts";
+import { flagsOf } from "./flags";
+import { INSTRUMENTS, ITEM9 } from "./instruments";
 import { parseJson } from "./reader";
 import { M1_MODEL, SullyError, type ChatMessage, type ChatRequest } from "./sully";
 import type { Ask } from "./patient";
+import { textReviewed, textUnread } from "./typed";
 import type { ApiCall, CheckId, CheckResult, Fact, Issue, Note, NoteSentence, Screening } from "./types";
 
 const PROMPT = `You write the results of a patient questionnaire for a clinical note. You get numbered facts. Turn them into short, plain sentences.
@@ -100,7 +102,7 @@ export function checkNote(sentences: NoteSentence[], facts: Fact[]): Issue[] {
     }
     for (const f of cited) used.set(f.id, (used.get(f.id) ?? 0) + 1);
     for (const f of cited) {
-      for (const m of f.must) if (!has(s.text, m)) add(f.kind === "item9" || f.kind === "flag" ? "item9" : f.quote ? "quotes" : m.startsWith('"') || f.kind === "items" ? "answers" : "complete", `${short} must hold exactly: ${m}`);
+      for (const m of f.must) if (!has(s.text, m)) add(["item9", "not_asked", "flag"].includes(f.kind) ? "item9" : f.quote ? "quotes" : m.startsWith('"') || f.kind === "items" ? "answers" : "complete", `${short} must hold exactly: ${m}`);
     }
     if (cited.length > 3) add("answers", `${short} uses more than three facts.`);
     if (new Set(cited.map((f) => f.instrument).filter(Boolean)).size > 1) add("answers", `${short} mixes two questionnaires.`);
@@ -119,12 +121,14 @@ export function checkNote(sentences: NoteSentence[], facts: Fact[]): Issue[] {
     if (neg && !factOwn.includes(` ${neg[0]} `)) add("denial", `${short} says "${neg[0]}", which is not in its facts.`);
     const known = new Set<string>(factOwn.match(/[a-z][a-z'-]*/g) as string[] | null ?? []);
     const odd = ((rest.match(/[a-z][a-z'-]*/g) as string[] | null) ?? []).filter((w) => !GLUE.has(w) && !known.has(w) && !NEGATION.test(w));
+    // This check reads English letters. Any other sign in M1's own words is refused, never skipped.
+    if (/[^\x20-\x7e]/.test(rest.replace(/\s/g, " "))) add("wording", `${short} holds signs that are not in its facts.`);
     if (odd.length) add("wording", `${short} adds words that are not in its facts: ${[...new Set(odd)].slice(0, 5).join(", ")}.`);
     if (s.text.length > 700) add("length", `${short} is too long.`);
   }
   for (const f of facts) {
     const n = used.get(f.id) ?? 0;
-    if (n === 0) add(f.kind === "item9" || f.kind === "flag" || f.kind === "item9_changed" ? "item9" : "complete", `The fact ${f.id} is missing: ${f.text}`);
+    if (n === 0) add(["item9", "item9_changed", "not_asked", "flag"].includes(f.kind) ? "item9" : "complete", `The fact ${f.id} is missing: ${f.text}`);
     if (n > 1) add("complete", `The fact ${f.id} is used ${n} times.`);
   }
   return issues;
@@ -176,22 +180,44 @@ export async function writeNote(s: Screening, ask: Ask | null): Promise<{ note: 
 
 // ---------- Signing ----------
 
-/** What must stay in the text whatever the clinician edits. Empty = may be signed. */
+const linesOf = (text: string) => text.split("\n").filter((l) => l.trim());
+
+/** Plain code's safety facts with no line of their own in the text: not plain code's words, not the checked sentence. */
+function missingSafety(note: Note, text: string): Fact[] {
+  const have = new Set(linesOf(text).map(plainLine));
+  return note.facts.filter(isSafetyFact).filter((f) => ![f.text, ...note.sentences.filter((x) => x.facts.includes(f.id)).map((x) => x.text)].some((l) => have.has(plainLine(l))));
+}
+
+/** The text to save: an item 9 or flag line that was edited or taken out is put back in plain code's words. */
+export function keepSafetyLines(note: Note, text: string): { text: string; added: string[] } {
+  const added = missingSafety(note, text).map((f) => f.text);
+  return { text: [text.trim(), ...added].join("\n"), added };
+}
+
+/** What must be true before the text can be signed, whatever the clinician edits. Empty = may be signed. */
 export function signBlockers(s: Screening, text: string): string[] {
   const out: string[] = [];
   if (s.state === "open") out.push("The patient has not finished.");
   if (s.typed.some((t) => t.reader === "pending" && !textUnread(t))) out.push("A typed text is still being read.");
   const open = flagsOf(s).filter((f) => !f.resolution).length;
   if (open) out.push(`${open} safety ${open === 1 ? "flag has" : "flags have"} no recorded action yet.`);
-  if (s.typed.length && !s.wordsRead) out.push("Read what the patient typed, and say so there.");
-  if (!s.note) out.push("There is no note yet.");
-  else if (s.note.basis !== basisOf(s)) out.push("Something changed after the note was written. Write it again.");
-  const nine = s.answers.filter((a) => a.item === ITEM9 && (a.value ?? 0) > 0);
-  if (nine.length) {
-    const line = text.split("\n").find((l) => /item 9/i.test(l) && nine.some((a) => l.toLowerCase().includes(optionLabel(ITEM9, a.value).toLowerCase())));
-    if (!line) out.push(`Keep the line about PHQ-9 item 9 with the answer "${optionLabel(ITEM9, nine[nine.length - 1].value)}".`);
+  if (s.typed.some((t) => !textReviewed(s, t))) out.push("Read what the patient typed, and say so there.");
+  const note = s.note;
+  if (!note) return [...out, "There is no note yet."];
+  if (note.basis !== basisOf(s)) out.push("Something changed after the note was written. Write it again.");
+  for (const f of missingSafety(note, text)) out.push(`Keep this line as it is: ${f.text}`);
+
+  const known = new Set([NOT_A_DIAGNOSIS, ...note.facts.map((f) => f.text), ...note.sentences.map((x) => x.text)].map(plainLine));
+  const nine = s.answers.filter((a) => a.item === ITEM9).map((a) => a.value);
+  const denial = findDenial(linesOf(text).filter((l) => !known.has(plainLine(l))), nine);
+  if (denial) {
+    const only = nine.length > 0 && nine.every((v) => v === 0);
+    out.push(
+      only
+        ? `Take out "${denial}". The screening shows one thing only: PHQ-9 item 9 answered "Not at all". Leave it in those words.`
+        : `Take out "${denial}". The screening does not show that the patient has no thoughts of suicide or self-harm. Write what you found where you record what you did about a flag, or in the chart.`,
+    );
   }
-  if (flagsOf(s).some((f) => f.level === "urgent") && !/safety flag/i.test(text)) out.push("Keep the line about the urgent safety flag.");
   return out;
 }
 
@@ -200,8 +226,10 @@ export function editWarnings(s: Screening, text: string): string[] {
   if (!s.note) return [];
   const known = new Set(s.note.facts.flatMap((f) => numbersIn(f.text)));
   const extra = [...new Set(numbersIn(text).filter((n) => !known.has(n)))];
-  const out: string[] = [];
-  if (extra.length) out.push(`These numbers are not from the screening: ${extra.join(", ")}.`);
-  if (/\bdenie[sd]|\bno (?:suicid|si\b|self.harm)/i.test(text)) out.push('The text says the patient denies something. The screening only shows which answer was tapped.');
-  return out;
+  return extra.length ? [`These numbers are not from the screening: ${extra.join(", ")}.`] : [];
+}
+
+/** For the Copy button. A copy of an unsigned note says so. */
+export function copyOfNote(text: string, signed?: Screening["signed"]): string {
+  return signed ? `${text}\nSigned by ${signed.by}` : `DRAFT, NOT SIGNED\n${text}`;
 }

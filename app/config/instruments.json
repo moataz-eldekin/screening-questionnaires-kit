@@ -2,7 +2,7 @@
   "about": "PHQ-9 and GAD-7, word for word from the English PDFs on phqscreeners.com. The app uses a hyphen where the PDF has a long dash. Not a word is changed. These are screens, not a diagnosis.",
   "notice": "PHQ-9 and GAD-7 were developed by Drs. Robert L. Spitzer, Janet B.W. Williams, Kurt Kroenke and colleagues, with an educational grant from Pfizer Inc. No permission required to reproduce, translate, display or distribute.",
   "notEndorsed": "The authors, Pfizer, Regenstrief (LOINC) and the 988 Lifeline have not reviewed this app and do not endorse it.",
-  "loincNotice": "LOINC codes are copyright Regenstrief Institute, Inc. and the LOINC Committee, and are available at no cost under the license at https://loinc.org/license/. LOINC is a registered trademark of Regenstrief Institute, Inc.",
+  "loincNotice": "This material contains content from LOINC (http://loinc.org). LOINC is copyright © Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee and is available at no cost under the license at http://loinc.org/license. LOINC® is a registered United States trademark of Regenstrief Institute, Inc.",
   "checkedOn": "2026-12-23",
   "options": [
     { "value": 0, "label": "Not at all", "loinc": "LA6568-5" },
@@ -30,6 +30,7 @@
       "stem": "Over the last 2 weeks, how often have you been bothered by any of the following problems?",
       "panelLoinc": "44249-1",
       "totalLoinc": "44261-6",
+      "totalDisplay": "Patient Health Questionnaire 9 item (PHQ-9) total score [Reported]",
       "max": 27,
       "difficulty": true,
       "bands": [
@@ -39,7 +40,7 @@
         { "from": 15, "to": 19, "label": "Moderately severe" },
         { "from": 20, "to": 27, "label": "Severe" }
       ],
-      "short": { "name": "PHQ-2", "items": 2, "max": 6, "cutoff": 3, "panelLoinc": "55757-9", "totalLoinc": "55758-7" },
+      "short": { "name": "PHQ-2", "items": 2, "max": 6, "cutoff": 3, "panelLoinc": "55757-9", "totalLoinc": "55758-7", "totalDisplay": "Patient Health Questionnaire 2 item (PHQ-2) total score [Reported]" },
       "items": [
         { "id": "phq9-1", "n": 1, "short": "little interest or pleasure", "text": "Little interest or pleasure in doing things", "loinc": "44250-9" },
         { "id": "phq9-2", "n": 2, "short": "feeling down", "text": "Feeling down, depressed, or hopeless", "loinc": "44255-8" },
@@ -60,6 +61,7 @@
       "stem": "Over the last 2 weeks, how often have you been bothered by the following problems?",
       "panelLoinc": "69737-5",
       "totalLoinc": "70274-6",
+      "totalDisplay": "Generalized anxiety disorder 7 item (GAD-7) total score [Reported.PHQ]",
       "max": 21,
       "difficulty": false,
       "bands": [

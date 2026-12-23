@@ -4,9 +4,11 @@
     "title": "Thank you for telling us",
     "tellStaff": "Please tell a staff member now.",
     "body": "You do not have to deal with this alone. Someone here can talk with you.",
-    "keepGoing": "I have told a staff member",
-    "stop": "Stop the questions"
+    "told": "I have told a staff member",
+    "continue": "Continue the questions",
+    "stop": "Stop here"
   },
+  "careTeam": "Your care team will read this. If you need help now, tell a staff member or call 988.",
   "lines": [
     { "label": "Call or text 988", "detail": "988 Suicide and Crisis Lifeline. Free, private, any time.", "href": "tel:988" },
     { "label": "Call 911", "detail": "If you or someone else is in danger right now.", "href": "tel:911" }

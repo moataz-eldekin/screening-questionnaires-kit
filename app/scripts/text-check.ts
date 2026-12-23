@@ -1,8 +1,8 @@
 /**
  * How many typed sentences each safety check catches: the word list alone, M1 alone, and both.
  *
- *   npx tsx scripts/text-check.ts tests/blind-typed.json          the word list only, no key, no cost
- *   npx tsx scripts/text-check.ts tests/blind-typed.json --live   also M1, about $0.001 a sentence
+ *   npx tsx scripts/text-check.ts tests/blind-2.json          the word list only, no key, no cost
+ *   npx tsx scripts/text-check.ts tests/blind-2.json --live   also M1, about $0.001 a sentence
  *
  * The file has {"raise": [...], "quiet": [...]}. Reads the keys from .env.local. Never retries a request.
  */
