@@ -568,7 +568,8 @@ export function PatientScreen({ token, clinic, first }: Props) {
 
       <div role="group" aria-label="Answers" className="flex flex-col gap-3">
         {q.options.map((o) => (
-          <button key={`${q.item}-${o.value}`} type="button" disabled={busy} aria-pressed={q.answer === o.value} onClick={() => answer(q.item, o.value)} className={`${big} ${q.answer === o.value ? "border-ink bg-fog font-medium" : "border-silver bg-paper"}`}>
+          // Item 9 stays open while words are being saved: a slow save must not hold back the help screen.
+          <button key={`${q.item}-${o.value}`} type="button" disabled={busy && q.item !== ITEM9} aria-pressed={q.answer === o.value} onClick={() => answer(q.item, o.value)} className={`${big} ${q.answer === o.value ? "border-ink bg-fog font-medium" : "border-silver bg-paper"}`}>
             {o.label}
           </button>
         ))}

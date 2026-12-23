@@ -760,6 +760,18 @@ def nine_slow(c):
     c.question(10)
 
 
+def nine_after_send(c):
+    """Send was pressed and the save is slow. The answers to item 9 still work, and the help screen does not wait."""
+    c.to_nine()
+    c.rules["type"] = held(c, 6)
+    c.type("no")
+    c.send()
+    c.page.wait_for_timeout(300)
+    c.page.get_by_role("button", name="Several days", exact=True).click(timeout=1000)
+    c.help_at_once()
+    c.wait_nine(([1], ["item9"]), seconds=2)
+
+
 def nine_lost_reply(c):
     """The server saved the answer, but its reply never arrived. The next try is not a second answer or a second flag."""
     c.to_nine()
@@ -916,7 +928,7 @@ def tap_fails(c):
     assert not c.page.is_visible("text=Your answer was not saved")
 
 
-TESTS = [back, change_while_saving, change_while_reading, tap_before_send, tap_before_reply, notice_before_tap_reply, stop_with_words, continue_with_words, stop_here_with_words, late_calm_false, alarm_after_continue, m1_down, failed_send, lost_reply, abandoned_box, offline_draft, failed_draft_then_close, failed_draft_tries_again, reload_with_words, closed_while_typing, closed_before_tap, closed_not_saved, shared_tablet, shared_tablet_back, shared_tablet_kept_page, deleted_screening, question_shown, close_tab, leave_page, nine_words_fail, nine_words_hang, nine_all_down, nine_slow, nine_lost_reply, nine_reload, nine_close_tab, nine_after_end, nine_zero, nine_next_patient, danger_words_down, danger_words_tap, stop_words_fail, tap_fails]
+TESTS = [back, change_while_saving, change_while_reading, tap_before_send, tap_before_reply, notice_before_tap_reply, stop_with_words, continue_with_words, stop_here_with_words, late_calm_false, alarm_after_continue, m1_down, failed_send, lost_reply, abandoned_box, offline_draft, failed_draft_then_close, failed_draft_tries_again, reload_with_words, closed_while_typing, closed_before_tap, closed_not_saved, shared_tablet, shared_tablet_back, shared_tablet_kept_page, deleted_screening, question_shown, close_tab, leave_page, nine_words_fail, nine_words_hang, nine_all_down, nine_slow, nine_after_send, nine_lost_reply, nine_reload, nine_close_tab, nine_after_end, nine_zero, nine_next_patient, danger_words_down, danger_words_tap, stop_words_fail, tap_fails]
 
 
 def main():
