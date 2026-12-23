@@ -1,0 +1,24 @@
+{
+  "slug": "trend",
+  "results": {
+    "phq9": {
+      "total": 8,
+      "band": "Mild",
+      "min": 8,
+      "max": 8
+    },
+    "gad7": {
+      "total": 6,
+      "band": "Mild",
+      "min": 6,
+      "max": 6
+    }
+  },
+  "difficulty": 1,
+  "flags": [],
+  "typed": [],
+  "trend": {
+    "phq9": -8,
+    "gad7": -6
+  }
+}

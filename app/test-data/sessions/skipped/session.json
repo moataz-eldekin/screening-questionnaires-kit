@@ -1,0 +1,62 @@
+{
+  "slug": "skipped",
+  "title": "Skipped questions",
+  "about": "The patient prefers not to answer items 6 and 9, and stops during the GAD-7. No total is shown as final.",
+  "patient": {
+    "name": "Walter Brandt",
+    "dob": "1959-04-02"
+  },
+  "date": "2026-12-14",
+  "plan": {
+    "instruments": [
+      "phq9",
+      "gad7"
+    ],
+    "shortFirst": false
+  },
+  "earlier": [],
+  "steps": [
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": "decline"
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": "decline"
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 2
+    },
+    {
+      "stop": "patient"
+    }
+  ]
+}

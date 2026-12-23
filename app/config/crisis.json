@@ -1,0 +1,16 @@
+{
+  "country": "US",
+  "calm": {
+    "title": "Thank you for telling us",
+    "tellStaff": "Please tell a staff member now.",
+    "body": "You do not have to deal with this alone. Someone here can talk with you.",
+    "keepGoing": "I have told a staff member",
+    "stop": "Stop the questions"
+  },
+  "lines": [
+    { "label": "Call or text 988", "detail": "988 Suicide and Crisis Lifeline. Free, private, any time.", "href": "tel:988" },
+    { "label": "Call 911", "detail": "If you or someone else is in danger right now.", "href": "tel:911" }
+  ],
+  "footer": "Need to talk to someone now? Tell a staff member, or call or text 988. In an emergency, call 911.",
+  "source": "https://988lifeline.org/get-help/"
+}

@@ -1,0 +1,71 @@
+{
+  "slug": "minimal",
+  "title": "Low scores on both",
+  "about": "PHQ-9 and GAD-7, all taps, low totals. Nothing should be flagged.",
+  "patient": {
+    "name": "Dana Whitfield",
+    "dob": "1984-03-11"
+  },
+  "date": "2026-12-14",
+  "plan": {
+    "instruments": [
+      "phq9",
+      "gad7"
+    ],
+    "shortFirst": false
+  },
+  "earlier": [],
+  "steps": [
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    }
+  ]
+}

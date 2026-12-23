@@ -1,0 +1,67 @@
+import { NextResponse } from "next/server";
+import { makeAsk } from "@/lib/ask";
+import { errorResponse, readJsonBody } from "@/lib/http";
+import { addTyped, applyReading, calmDone, finish, patientView, PatientError, readTyped, stop, tap } from "@/lib/patient";
+import { loadSample } from "@/lib/samples";
+import { getScreeningByToken, updateScreening } from "@/lib/store";
+import type { Screening, TypedText } from "@/lib/types";
+
+export const maxDuration = 60;
+type Context = RouteContext<"/api/p/[token]">;
+const missing = () => errorResponse({ title: "Not found", message: "This page is not available. Please ask a staff member." }, 404);
+
+/** GET /api/p/<token>: the question on the screen. No score, flag or name. */
+export async function GET(request: Request, { params }: Context) {
+  const s = await getScreeningByToken((await params).token);
+  if (!s) return missing();
+  return NextResponse.json({ view: patientView(s, new URL(request.url).searchParams.get("at") ?? undefined) });
+}
+
+/**
+ * POST /api/p/<token>: one thing the patient does.
+ *   {do: "tap", item, value}   value 0 to 3, or null for "Prefer not to answer"
+ *   {do: "type", item, text}   saved and checked by the word list first, then read by M1
+ *   {do: "calm"} {do: "finish"} {do: "stop"}
+ */
+export async function POST(request: Request, { params }: Context) {
+  const found = await getScreeningByToken((await params).token);
+  if (!found) return missing();
+  const body = await readJsonBody(request);
+  const item = String(body?.item ?? "");
+  let typed: TypedText | undefined;
+  const change = async (fn: (s: Screening) => void): Promise<Screening> => updateScreening(found.id, fn);
+  try {
+    let s: Screening;
+    switch (body?.do) {
+      case "tap":
+        if (body.value !== null && typeof body.value !== "number") throw new PatientError("That is not one of the answers.");
+        s = await change((x) => tap(x, item, body.value as number | null));
+        break;
+      case "type":
+        s = await change((x) => {
+          typed = addTyped(x, item, String(body.text ?? ""));
+        });
+        if (typed?.reader === "pending") {
+          const reading = await readTyped(s, typed, makeAsk(undefined, s.sample ? (await loadSample(s.sample))?.dir : undefined));
+          const id = typed.id;
+          s = await change((x) => applyReading(x, id, reading));
+        }
+        break;
+      case "calm":
+        s = await change(calmDone);
+        break;
+      case "finish":
+        s = await change((x) => finish(x));
+        break;
+      case "stop":
+        s = await change((x) => stop(x, "patient"));
+        break;
+      default:
+        return errorResponse({ title: "Not understood", message: "Reload the page and try again." });
+    }
+    return NextResponse.json({ view: patientView(s, body.do === "type" ? item : undefined) });
+  } catch (err) {
+    if (err instanceof PatientError) return errorResponse({ title: "Please check", message: err.message }, 409);
+    throw err;
+  }
+}

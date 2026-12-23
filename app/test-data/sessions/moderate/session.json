@@ -1,0 +1,80 @@
+{
+  "slug": "moderate",
+  "title": "Moderate, with typed words",
+  "about": "The patient types on three questions, then taps.",
+  "patient": {
+    "name": "Marcus Oyelaran",
+    "dob": "1991-08-27"
+  },
+  "date": "2026-12-14",
+  "plan": {
+    "instruments": [
+      "phq9",
+      "gad7"
+    ],
+    "shortFirst": false
+  },
+  "earlier": [],
+  "steps": [
+    {
+      "type": "I still see my friends but maybe three or four days I just skipped everything"
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 2
+    },
+    {
+      "type": "I'm up at 3 am almost every night"
+    },
+    {
+      "tap": 3
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "type": "I had to reread emails about half the time at work, a bit more than that"
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    }
+  ]
+}

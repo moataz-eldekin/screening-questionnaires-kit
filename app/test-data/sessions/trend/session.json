@@ -1,0 +1,92 @@
+{
+  "slug": "trend",
+  "title": "Third PHQ-9 and GAD-7 in three months",
+  "about": "Earlier totals are on file. The change is shown in points only.",
+  "patient": {
+    "name": "Luis Aranda",
+    "dob": "1980-12-08"
+  },
+  "date": "2026-12-14",
+  "plan": {
+    "instruments": [
+      "phq9",
+      "gad7"
+    ],
+    "shortFirst": false
+  },
+  "earlier": [
+    {
+      "instrument": "phq9",
+      "date": "2026-09-14",
+      "total": 19
+    },
+    {
+      "instrument": "gad7",
+      "date": "2026-09-14",
+      "total": 15
+    },
+    {
+      "instrument": "phq9",
+      "date": "2026-11-02",
+      "total": 16
+    },
+    {
+      "instrument": "gad7",
+      "date": "2026-11-02",
+      "total": 12
+    }
+  ],
+  "steps": [
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    }
+  ]
+}

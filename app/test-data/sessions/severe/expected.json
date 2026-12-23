@@ -1,0 +1,19 @@
+{
+  "slug": "severe",
+  "results": {
+    "phq9": {
+      "total": 22,
+      "band": "Severe",
+      "min": 22,
+      "max": 22
+    }
+  },
+  "difficulty": 2,
+  "flags": [
+    {
+      "kind": "item9",
+      "level": "urgent"
+    }
+  ],
+  "typed": []
+}

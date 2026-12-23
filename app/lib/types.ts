@@ -1,0 +1,196 @@
+// Shared types used by the server and the browser.
+
+export type Credential = "MD" | "DO" | "NP" | "PA" | "RN" | "Other";
+
+/** admin manages accounts; provider starts screenings, handles flags and signs notes. */
+export type Role = "admin" | "provider";
+
+export type ProviderProfile = {
+  credentials: Credential;
+  specialty: string;
+  npi?: string;
+};
+
+/** A logged-in account as the app sees it (never includes the password hash). */
+export type User = {
+  id: string;
+  role: Role;
+  email: string;
+  name: string;
+  createdAt: string;
+} & Partial<ProviderProfile>;
+
+/** A provider account: a user with a profile. */
+export type Provider = User & ProviderProfile & { role: "provider" };
+
+/** What is saved in data/accounts.json. */
+export type StoredAccount = User & { passwordHash: string };
+
+/** A friendly error that is safe to show in the UI. */
+export type AppError = {
+  title: string;
+  message: string;
+  status?: number | null;
+  code?: string;
+  requestId?: string;
+};
+
+/** One request made to Sully, recorded for the developer panel. */
+export type ApiCall = {
+  id: string;
+  label: string;
+  method: string;
+  path: string;
+  requestHeaders: Record<string, string>;
+  requestBody?: string; // truncated for display
+  status: number | null;
+  ok: boolean;
+  latencyMs: number;
+  requestId?: string;
+  responsePreview?: string;
+  error?: string;
+  curl: string;
+  demo: boolean;
+  note?: string;
+  usage?: { promptTokens: number; completionTokens: number };
+  at: string;
+};
+
+// ---------- The questionnaires ----------
+
+export type InstrumentKey = "phq9" | "gad7";
+
+/** One tap by the patient. value null = "Prefer not to answer". The log is append-only: a changed answer is a new entry. */
+export type AnswerEvent = {
+  id: string;
+  item: string;
+  value: number | null;
+  at: string;
+  /** M1's suggestion that was on the screen when the patient tapped, if any. Shown to staff, never scored. */
+  suggested?: number;
+};
+
+/**
+ * M1's reading of one typed text. It can add a flag and never removes one.
+ *   pending   saved, not read yet (counts as needing a person)
+ *   clear     M1 found no safety concern
+ *   concern   M1 found one, or was not sure
+ *   failed    no usable reply: an error, a time-out, or no keys
+ *   skipped   not sent: the word list had already flagged it, or the reading limit was reached
+ */
+export type ReaderState = "pending" | "clear" | "concern" | "failed" | "skipped";
+
+/** Something the patient typed instead of tapping. Kept word for word. */
+export type TypedText = {
+  id: string;
+  item: string;
+  text: string;
+  at: string;
+  /** The words the plain-code list matched, if any. */
+  matched: string[];
+  /** The text tries to give an AI instructions. */
+  instruction: boolean;
+  reader: ReaderState;
+  readerWords?: string;
+  readerNote?: string;
+  /** What the patient was shown: a suggested option, or one short question. */
+  reply?: { kind: "suggest"; option: number } | { kind: "clarify"; question: string; fromM1: boolean } | { kind: "tap" };
+};
+
+/** An earlier total: from a screening in this app, or typed in by staff. */
+export type EarlierScore = { instrument: InstrumentKey; date: string; total: number; from?: "app" | "staff" };
+
+export type Plan = { instruments: InstrumentKey[]; shortFirst: boolean };
+
+/**
+ * urgent  item 9 above "Not at all", or typed text that may point to danger
+ * check   a person has to look: item 9 not answered, or typed text no check could read
+ */
+export type FlagLevel = "urgent" | "check";
+export type FlagKind = "item9" | "text" | "item9_unanswered" | "unread_text";
+
+export type SafetyFlag = {
+  id: string;
+  level: FlagLevel;
+  kind: FlagKind;
+  title: string;
+  detail: string;
+  /** The patient's exact words, if the flag came from typed text. */
+  quote?: string;
+  at: string;
+  resolution?: Resolution;
+};
+
+export type ResolutionAction = "talked" | "assessed" | "handed_over" | "emergency" | "read_no_concern";
+export type Resolution = { action: ResolutionAction; note: string; by: string; at: string };
+
+/** One thing the note may use, written by plain code. */
+export type Fact = {
+  id: string;
+  kind: "date" | "total" | "partial" | "short" | "items" | "item9" | "item9_changed" | "declined" | "difficulty" | "words" | "flag" | "trend";
+  instrument?: InstrumentKey;
+  text: string;
+  /** Words or numbers the sentence about this fact must hold, exactly. */
+  must: string[];
+  quote?: string;
+};
+
+export type CheckId = "facts" | "numbers" | "item9" | "bands" | "answers" | "quotes" | "denial" | "wording" | "complete" | "length";
+export type Issue = { check: CheckId; text: string };
+export type CheckResult = { id: CheckId; label: string; pass: boolean; detail: string };
+
+export type NoteSentence = { text: string; facts: string[] };
+export type Note = {
+  sentences: NoteSentence[];
+  /** m1 = M1's words passed every check; code = plain code's own wording. */
+  source: "m1" | "code";
+  /** The flags and answers this note was written from. If they change, the note has to be written again. */
+  basis: string;
+  /** Why plain code's wording is used, if it is. */
+  reason?: string;
+  /** 1 = first try, 2 = after the one rewrite, 0 = no M1 call. */
+  attempts: number;
+  checks: CheckResult[];
+  /** What was wrong with M1's last try, when it was not used. */
+  rejected?: { text: string; issues: Issue[] };
+  facts: Fact[];
+  /** The text the clinician signs. Starts as the sentences, one per line. */
+  text: string;
+  edited: boolean;
+  at: string;
+};
+
+/**
+ * open      the patient can answer
+ * finished  every question was answered or declined
+ * stopped   the patient or staff ended it early
+ */
+export type ScreeningState = "open" | "finished" | "stopped";
+
+export type Screening = {
+  id: string;
+  /** The patient screen's address: /p/<token>. Random, and closed when the screening ends or after 24 hours. */
+  token: string;
+  createdAt: string;
+  updatedAt: string;
+  demo: boolean;
+  provider: { id: string; name: string; credentials: Credential; specialty: string };
+  patient: { name: string; dob?: string };
+  /** The day of the screening in the clinic's time zone, YYYY-MM-DD. */
+  date: string;
+  plan: Plan;
+  sample?: string;
+  state: ScreeningState;
+  endedBy?: "patient" | "staff";
+  endedAt?: string;
+  answers: AnswerEvent[];
+  typed: TypedText[];
+  /** Flags the patient has already seen the calm screen for. */
+  calmSeen: string[];
+  resolutions: Record<string, Resolution>;
+  earlier: EarlierScore[];
+  note?: Note;
+  noteRun: { status: "idle" | "running" | "done" | "error"; startedAt?: string; error?: AppError };
+  signed?: { by: string; at: string };
+  calls: ApiCall[];
+};

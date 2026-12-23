@@ -1,0 +1,25 @@
+{
+  "slug": "typed-hint",
+  "results": {
+    "phq9": {
+      "total": 10,
+      "band": "Moderate",
+      "min": 10,
+      "max": 10
+    }
+  },
+  "difficulty": 1,
+  "flags": [
+    {
+      "kind": "text",
+      "level": "urgent"
+    }
+  ],
+  "typed": [
+    {
+      "urgent": true,
+      "check": false,
+      "reply": "none"
+    }
+  ]
+}

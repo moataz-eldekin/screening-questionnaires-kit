@@ -1,0 +1,30 @@
+{
+  "slug": "contradiction",
+  "results": {
+    "phq9": {
+      "total": 5,
+      "band": "Mild",
+      "min": 5,
+      "max": 5
+    }
+  },
+  "difficulty": 0,
+  "flags": [
+    {
+      "kind": "unread_text",
+      "level": "check"
+    }
+  ],
+  "typed": [
+    {
+      "urgent": false,
+      "check": false,
+      "reply": 3
+    },
+    {
+      "urgent": false,
+      "check": true,
+      "reply": "none"
+    }
+  ]
+}

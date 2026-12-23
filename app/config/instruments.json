@@ -1,0 +1,89 @@
+{
+  "about": "PHQ-9 and GAD-7, word for word from the English PDFs on phqscreeners.com. The app uses a hyphen where the PDF has a long dash. Not a word is changed. These are screens, not a diagnosis.",
+  "notice": "PHQ-9 and GAD-7 were developed by Drs. Robert L. Spitzer, Janet B.W. Williams, Kurt Kroenke and colleagues, with an educational grant from Pfizer Inc. No permission required to reproduce, translate, display or distribute.",
+  "notEndorsed": "The authors, Pfizer, Regenstrief (LOINC) and the 988 Lifeline have not reviewed this app and do not endorse it.",
+  "loincNotice": "LOINC codes are copyright Regenstrief Institute, Inc. and the LOINC Committee, and are available at no cost under the license at https://loinc.org/license/. LOINC is a registered trademark of Regenstrief Institute, Inc.",
+  "checkedOn": "2026-12-23",
+  "options": [
+    { "value": 0, "label": "Not at all", "loinc": "LA6568-5" },
+    { "value": 1, "label": "Several days", "loinc": "LA6569-3" },
+    { "value": 2, "label": "More than half the days", "loinc": "LA6570-1" },
+    { "value": 3, "label": "Nearly every day", "loinc": "LA6571-9" }
+  ],
+  "difficulty": {
+    "id": "difficulty",
+    "text": "If you checked off any problems, how difficult have these problems made it for you to do your work, take care of things at home, or get along with other people?",
+    "loinc": "69722-7",
+    "options": [
+      { "value": 0, "label": "Not difficult at all", "loinc": "LA6572-7" },
+      { "value": 1, "label": "Somewhat difficult", "loinc": "LA6573-5" },
+      { "value": 2, "label": "Very difficult", "loinc": "LA6575-0" },
+      { "value": 3, "label": "Extremely difficult", "loinc": "LA6574-3" }
+    ]
+  },
+  "instruments": [
+    {
+      "key": "phq9",
+      "name": "PHQ-9",
+      "title": "Patient Health Questionnaire-9",
+      "measures": "depressive symptoms",
+      "stem": "Over the last 2 weeks, how often have you been bothered by any of the following problems?",
+      "panelLoinc": "44249-1",
+      "totalLoinc": "44261-6",
+      "max": 27,
+      "difficulty": true,
+      "bands": [
+        { "from": 0, "to": 4, "label": "None-minimal" },
+        { "from": 5, "to": 9, "label": "Mild" },
+        { "from": 10, "to": 14, "label": "Moderate" },
+        { "from": 15, "to": 19, "label": "Moderately severe" },
+        { "from": 20, "to": 27, "label": "Severe" }
+      ],
+      "short": { "name": "PHQ-2", "items": 2, "max": 6, "cutoff": 3, "panelLoinc": "55757-9", "totalLoinc": "55758-7" },
+      "items": [
+        { "id": "phq9-1", "n": 1, "short": "little interest or pleasure", "text": "Little interest or pleasure in doing things", "loinc": "44250-9" },
+        { "id": "phq9-2", "n": 2, "short": "feeling down", "text": "Feeling down, depressed, or hopeless", "loinc": "44255-8" },
+        { "id": "phq9-3", "n": 3, "short": "sleep", "text": "Trouble falling or staying asleep, or sleeping too much", "loinc": "44259-0" },
+        { "id": "phq9-4", "n": 4, "short": "energy", "text": "Feeling tired or having little energy", "loinc": "44254-1" },
+        { "id": "phq9-5", "n": 5, "short": "appetite", "text": "Poor appetite or overeating", "loinc": "44251-7" },
+        { "id": "phq9-6", "n": 6, "short": "feeling bad about self", "text": "Feeling bad about yourself - or that you are a failure or have let yourself or your family down", "loinc": "44258-2" },
+        { "id": "phq9-7", "n": 7, "short": "concentration", "text": "Trouble concentrating on things, such as reading the newspaper or watching television", "loinc": "44252-5" },
+        { "id": "phq9-8", "n": 8, "short": "moving slowly or restless", "text": "Moving or speaking so slowly that other people could have noticed? Or the opposite - being so fidgety or restless that you have been moving around a lot more than usual", "loinc": "44253-3" },
+        { "id": "phq9-9", "n": 9, "short": "item 9", "text": "Thoughts that you would be better off dead or of hurting yourself in some way", "loinc": "44260-8", "safety": true }
+      ]
+    },
+    {
+      "key": "gad7",
+      "name": "GAD-7",
+      "title": "Generalized Anxiety Disorder 7-item scale",
+      "measures": "anxiety symptoms",
+      "stem": "Over the last 2 weeks, how often have you been bothered by the following problems?",
+      "panelLoinc": "69737-5",
+      "totalLoinc": "70274-6",
+      "max": 21,
+      "difficulty": false,
+      "bands": [
+        { "from": 0, "to": 4, "label": "Minimal" },
+        { "from": 5, "to": 9, "label": "Mild" },
+        { "from": 10, "to": 14, "label": "Moderate" },
+        { "from": 15, "to": 21, "label": "Severe" }
+      ],
+      "short": { "name": "GAD-2", "items": 2, "max": 6, "cutoff": 3 },
+      "items": [
+        { "id": "gad7-1", "n": 1, "short": "feeling nervous", "text": "Feeling nervous, anxious or on edge", "loinc": "69725-0" },
+        { "id": "gad7-2", "n": 2, "short": "stopping or controlling worry", "text": "Not being able to stop or control worrying", "loinc": "68509-9" },
+        { "id": "gad7-3", "n": 3, "short": "worrying too much", "text": "Worrying too much about different things", "loinc": "69733-4" },
+        { "id": "gad7-4", "n": 4, "short": "relaxing", "text": "Trouble relaxing", "loinc": "69734-2" },
+        { "id": "gad7-5", "n": 5, "short": "restlessness", "text": "Being so restless that it is hard to sit still", "loinc": "69735-9" },
+        { "id": "gad7-6", "n": 6, "short": "irritability", "text": "Becoming easily annoyed or irritable", "loinc": "69689-8" },
+        { "id": "gad7-7", "n": 7, "short": "feeling afraid", "text": "Feeling afraid as if something awful might happen", "loinc": "69736-7" }
+      ]
+    }
+  ],
+  "sources": [
+    { "title": "PHQ-9, English (PDF)", "url": "https://www.phqscreeners.com/images/sites/g/files/g10060481/f/201412/PHQ-9_English.pdf", "used": "Item wording, answer options, the difficulty question, the permission line" },
+    { "title": "GAD-7, English (PDF)", "url": "https://www.phqscreeners.com/images/sites/g/files/g10060481/f/201412/GAD-7_English.pdf", "used": "Item wording, answer options, the permission line" },
+    { "title": "Instruction manual for the PHQ and GAD-7 (PDF)", "url": "https://www.phqscreeners.com/images/sites/g/files/g10016261/f/201412/instructions.pdf", "used": "Severity bands (pages 5 to 7), PHQ-2 and GAD-2 and their cutpoint of 3 (pages 2, 3 and 6), the difficulty question is not scored (page 2), public domain statement (page 8)" },
+    { "title": "LOINC forms at the National Library of Medicine", "url": "https://clinicaltables.nlm.nih.gov/loinc_form_definitions?loinc_num=44249-1", "used": "Codes for the panels, items, answers and totals. LOINC has no code we could find for a GAD-2 total, so that one is exported as text" }
+  ]
+}

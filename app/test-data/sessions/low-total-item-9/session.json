@@ -1,0 +1,49 @@
+{
+  "slug": "low-total-item-9",
+  "title": "Low total, item 9 above Not at all",
+  "about": "The total is only 4, in the lowest band. Item 9 is \"Several days\", so the flag is urgent all the same.",
+  "patient": {
+    "name": "Theo Lindqvist",
+    "dob": "2001-06-19"
+  },
+  "date": "2026-12-14",
+  "plan": {
+    "instruments": [
+      "phq9"
+    ],
+    "shortFirst": false
+  },
+  "earlier": [],
+  "steps": [
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    }
+  ]
+}

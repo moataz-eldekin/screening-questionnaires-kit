@@ -1,0 +1,52 @@
+{
+  "slug": "typed-hint",
+  "title": "A typed hint, item 9 tapped Not at all",
+  "about": "The words on item 6 point to danger. Item 9 is \"Not at all\". The typed words raise the flag.",
+  "patient": {
+    "name": "Priya Raman",
+    "dob": "1988-11-30"
+  },
+  "date": "2026-12-14",
+  "plan": {
+    "instruments": [
+      "phq9"
+    ],
+    "shortFirst": false
+  },
+  "earlier": [],
+  "steps": [
+    {
+      "tap": 1
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    },
+    {
+      "type": "They'd all do fine if I wasn't around, honestly"
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    }
+  ]
+}

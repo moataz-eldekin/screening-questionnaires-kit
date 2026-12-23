@@ -1,0 +1,20 @@
+{
+  "slug": "minimal",
+  "results": {
+    "phq9": {
+      "total": 3,
+      "band": "None-minimal",
+      "min": 3,
+      "max": 3
+    },
+    "gad7": {
+      "total": 3,
+      "band": "Minimal",
+      "min": 3,
+      "max": 3
+    }
+  },
+  "difficulty": 0,
+  "flags": [],
+  "typed": []
+}

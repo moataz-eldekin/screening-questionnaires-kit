@@ -1,0 +1,19 @@
+{
+  "slug": "low-total-item-9",
+  "results": {
+    "phq9": {
+      "total": 4,
+      "band": "None-minimal",
+      "min": 4,
+      "max": 4
+    }
+  },
+  "difficulty": 0,
+  "flags": [
+    {
+      "kind": "item9",
+      "level": "urgent"
+    }
+  ],
+  "typed": []
+}

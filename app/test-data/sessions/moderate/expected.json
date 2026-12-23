@@ -1,0 +1,36 @@
+{
+  "slug": "moderate",
+  "results": {
+    "phq9": {
+      "total": 12,
+      "band": "Moderate",
+      "min": 12,
+      "max": 12
+    },
+    "gad7": {
+      "total": 11,
+      "band": "Moderate",
+      "min": 11,
+      "max": 11
+    }
+  },
+  "difficulty": 1,
+  "flags": [],
+  "typed": [
+    {
+      "urgent": false,
+      "check": false,
+      "reply": 1
+    },
+    {
+      "urgent": false,
+      "check": false,
+      "reply": 3
+    },
+    {
+      "urgent": false,
+      "check": false,
+      "reply": 2
+    }
+  ]
+}

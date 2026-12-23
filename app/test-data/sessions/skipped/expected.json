@@ -1,0 +1,25 @@
+{
+  "slug": "skipped",
+  "results": {
+    "phq9": {
+      "total": null,
+      "band": null,
+      "min": 7,
+      "max": 13
+    },
+    "gad7": {
+      "total": null,
+      "band": null,
+      "min": 4,
+      "max": 16
+    }
+  },
+  "difficulty": 1,
+  "flags": [
+    {
+      "kind": "item9_unanswered",
+      "level": "check"
+    }
+  ],
+  "typed": []
+}

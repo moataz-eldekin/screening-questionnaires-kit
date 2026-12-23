@@ -1,0 +1,49 @@
+{
+  "slug": "severe",
+  "title": "Severe, with item 9 above Not at all",
+  "about": "High total and item 9 answered \"More than half the days\". Urgent flag.",
+  "patient": {
+    "name": "Renee Castellano",
+    "dob": "1976-01-05"
+  },
+  "date": "2026-12-14",
+  "plan": {
+    "instruments": [
+      "phq9"
+    ],
+    "shortFirst": false
+  },
+  "earlier": [],
+  "steps": [
+    {
+      "tap": 3
+    },
+    {
+      "tap": 3
+    },
+    {
+      "tap": 3
+    },
+    {
+      "tap": 3
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 3
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 2
+    }
+  ]
+}

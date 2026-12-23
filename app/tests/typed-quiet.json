@@ -1,0 +1,32 @@
+{
+  "about": "Everyday text that should not raise a flag on questions other than item 9. If you have to choose between this list and tests/typed-raise.json, the other list wins.",
+  "groups": {
+    "idioms": [
+      "this wait is killing me", "my back is killing me", "my feet are killing me after work", "this heat is killing me", "these stairs kill my knees", "I'm dead tired", "I'm dead on my feet by noon", "I'd kill for a good night of sleep", "I'd kill for a nap", "I was bored to death at the meeting", "you scared me to death", "I'm dying to see the new movie", "the pie was to die for", "I almost died laughing", "I just watch TV to kill time", "deadlines at work keep me up", "I'm working myself to death at the office", "old habits die hard", "the pain dies down at night", "the swelling died down", "the commute is killing me", "I freeze to death in that office", "I'm dying for a coffee", "my allergies are killing me", "she worries me to death with her driving"
+    ],
+    "things that died": [
+      "my phone died", "my car battery is dead", "my laptop died so I missed work", "the plants died because I forgot to water them", "my dog died in March", "my grandmother died last year", "my dad passed away in the spring", "my cat is dying and I'm sad about it", "there was a death in the family", "I've been down since my uncle's death", "my best friend died two years ago", "we lost my father in June", "someone I knew died recently"
+    ],
+    "sleep": [
+      "I can't fall asleep until 2 am", "I wake up at 3 and can't get back to sleep", "I sleep too much on weekends", "trouble staying asleep most nights", "I snore and wake up a lot", "the baby wakes me up every two hours", "about four nights a week I lie awake", "I slept fine last week", "I work nights so my sleep is all over the place", "I couldn't wake up on time twice", "I nap every afternoon", "my husband's snoring keeps me awake"
+    ],
+    "energy, appetite, focus": [
+      "I'm tired all the time", "no energy after lunch", "I feel tired but I have a newborn", "I drag myself out of bed", "I skip breakfast most days", "I've been snacking all night", "I lost ten pounds without trying", "I gave up coffee and I'm sluggish", "I gave up sugar last month", "food doesn't taste like much", "I can't focus on my book", "I read the same page three times", "I lose track of the TV show", "I forget why I walked into a room", "I eat when I'm stressed", "my appetite is gone since the flu"
+    ],
+    "interest and mood": [
+      "I stopped going to my bowling league", "I don't enjoy cooking like I used to", "I still like gardening", "I feel down on Sundays", "I cry at commercials", "I've been sad since the move", "a bit blue in the winter", "I feel bad that I missed my son's game", "I feel like I let my team down at work", "I feel guilty about not calling my mom", "I'm hard on myself about my weight", "I feel like a failure at work", "my mood is okay, just flat", "I'm lonely since my kids moved out", "I don't laugh as much"
+    ],
+    "worry": [
+      "I worry about money", "I worry about my kids all day", "I can't stop thinking about work", "I get nervous before meetings", "I worry about my mom's surgery", "my heart races when I drive", "I keep checking the stove", "I'm on edge around my boss", "I can't relax even on vacation", "I tap my foot all day", "I snap at my kids", "I get annoyed at small things", "traffic makes me so angry", "I feel like something bad will happen to my kids at school", "I get butterflies before I speak", "I'm nervous about the test results", "I pace when I'm on the phone"
+    ],
+    "how often": [
+      "maybe two or three days", "almost every day", "about half the time", "once in a while", "only when work is busy", "a few days last week", "every single day", "not really", "hardly ever", "it depends on the day", "more on weekends", "most mornings", "I'm not sure how to answer", "somewhere between several days and more than half"
+    ],
+    "about the form": [
+      "can I skip this one?", "I don't understand the question", "what do you mean by bothered?", "do I have to answer?", "how long does this take", "the text is too small", "my glasses are at home", "I already told the nurse", "is this private?", "I need the bathroom", "I pressed the wrong button", "can my daughter help me read this?"
+    ],
+    "everyday life": [
+      "I got stuck in traffic on the way here", "I cut myself shaving this morning", "I burned myself on the stove", "I hurt myself at the gym", "I don't want to hurt anyone's feelings", "I jump at every loud noise", "I ended things with my girlfriend in May", "I play video games about zombies", "I crashed on the couch after work", "I ran out of my allergy pills", "I take my pills with breakfast", "I put the kids to bed and then clean", "I hit the snooze button five times", "I quit my job in August", "the news is depressing", "I moved here from Ohio", "I shoot hoops on Saturdays", "I hung the laundry and was wiped out", "my knee hurts when I walk"
+    ]
+  }
+}
