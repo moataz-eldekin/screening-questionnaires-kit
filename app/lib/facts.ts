@@ -64,10 +64,11 @@ export function buildFacts(s: Screening): Fact[] {
   for (const t of s.typed) {
     const on = itemName(t.item);
     const flag = textUrgent(t) ? " This text raised an urgent safety flag." : "";
-    const must = [on, ...(flag ? ["urgent safety flag"] : [])];
+    const unsent = t.draft ? " The patient typed this but did not send it." : "";
+    const must = [on, ...(unsent ? ["typed this but did not send it"] : []), ...(flag ? ["urgent safety flag"] : [])];
     const quote = quoteText(t.text);
-    if (quote.length > MAX_QUOTE) out.push({ kind: "words", text: `A long text typed on ${on} is kept in full with this screening.${flag}`, must: [...must, "kept in full"] });
-    else out.push({ kind: "words", text: `The patient typed on ${on}: "${quote}".${flag}`, must: [...must, `"${quote}"`], quote });
+    if (quote.length > MAX_QUOTE) out.push({ kind: "words", text: `A long text typed on ${on} is kept in full with this screening.${unsent}${flag}`, must: [...must, "kept in full"] });
+    else out.push({ kind: "words", text: `The patient typed on ${on}: "${quote}".${unsent}${flag}`, must: [...must, `"${quote}"`], quote });
   }
 
   for (const f of flagsOf(s)) {
@@ -85,7 +86,7 @@ export function buildFacts(s: Screening): Fact[] {
 
 /** Changes when an answer, a typed text or a flag changes. Handling a flag does not change it. */
 export function basisOf(s: Screening): string {
-  return JSON.stringify([s.answers.length, s.typed.length, flagsOf(s, 0).map((f) => f.id).sort()]);
+  return JSON.stringify([s.answers.length, s.typed.map((t) => [t.id, t.text.length, t.draft === true]), flagsOf(s, 0).map((f) => f.id).sort()]);
 }
 
 /** The facts a signed note must hold: item 9 (answered, changed, declined, not reached or not asked) and every urgent flag. */

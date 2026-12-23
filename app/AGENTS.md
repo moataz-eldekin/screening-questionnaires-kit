@@ -6,9 +6,12 @@
 - A score comes only from a tap (`tap` in `lib/patient.ts`). M1 never sets an answer, and its suggestion is never preselected.
 - Save typed text and run the word list before any request to M1. If M1 gives no usable reply, the text goes to a person.
 - Never refuse, cut or lose typed text, also after the end. `addTyped` saves it and runs the word list before anything else.
+- In the browser every typed word goes through `lib/outbox.ts`: before a tap, Back, Stop or Continue, as a draft while the patient types, and when the page closes. Empty the box only when the server has saved exactly what is in it.
+- Every reply to the patient screen goes through `take`. Only the answer to Continue or Stop here may close the help screen. After a change there run `npm run test:browser`.
+- A text that came after the end (`late`) never changes the questionnaire.
 - Never ask M1 about text typed on item 9. Anything but a plain no is urgent.
 - Never strip a sign you cannot read (an emoji, another alphabet) before a check that can clear a text. If a check cannot read it, it is not clear.
-- A signed note must hold plain code's lines about item 9 and every urgent flag, and may never deny suicidal thoughts (`lib/denial.ts`).
+- A signed note must hold plain code's lines about item 9 and every urgent flag, and no line of the clinician's own about suicide, self-harm, safety or item 9 (`lib/denial.ts`). Do not turn that rule into a list of denials.
 - The patient screen gets only what `patientView` returns: no score, flag, name or staff text. M1's only words for a patient are one short question that `questionIsPlain` accepted.
 - The questionnaire words are published words. Do not change, shorten or translate them.
 - Every Sully request is billable. Never retry one automatically.

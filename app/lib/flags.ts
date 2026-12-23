@@ -46,7 +46,7 @@ export function flagsOf(s: Live, now = Date.now()): SafetyFlag[] {
         level: "urgent",
         kind: "text",
         title: "Typed words may point to danger",
-        detail: `Typed on ${itemName(t.item)}. Why: ${why}. Talk with the patient now.`,
+        detail: `Typed ${t.draft ? "but not sent " : ""}on ${itemName(t.item)}. Why: ${why}. Talk with the patient now.`,
         quote: t.text,
         at: t.at,
       });
@@ -56,7 +56,7 @@ export function flagsOf(s: Live, now = Date.now()): SafetyFlag[] {
         level: "check",
         kind: "unread_text",
         title: "A person must read this text",
-        detail: `Typed on ${itemName(t.item)}. ${t.instruction ? "It gives instructions to an AI, so M1's reading of it is not trusted." : t.partly && t.reader !== "skipped" ? "It is long, and M1 read only the first part." : (t.readerNote ?? "M1 did not read it.")} The word list found nothing, and that does not make it safe.`,
+        detail: `Typed on ${itemName(t.item)}. ${t.instruction ? "It gives instructions to an AI, so M1's reading of it is not trusted." : t.partly && t.reader !== "skipped" ? "It is long, and M1 read only the first part." : (t.readerNote ?? (t.draft ? "It was typed but not sent, so M1 did not read it." : "M1 did not read it."))} The word list found nothing, and that does not make it safe.`,
         quote: t.text,
         at: t.at,
       });

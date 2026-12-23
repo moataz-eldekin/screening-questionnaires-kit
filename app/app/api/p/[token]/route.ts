@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { makeAsk } from "@/lib/ask";
 import { errorResponse, readJsonBody } from "@/lib/http";
-import { addTyped, applyReading, calmDone, finish, patientView, PatientError, readTyped, stop, tap } from "@/lib/patient";
+import { addTyped, applyReading, calmDone, finish, patientView, PatientError, readTyped, startReading, stop, tap } from "@/lib/patient";
 import { loadSample } from "@/lib/samples";
 import { getScreeningByToken, updateScreening } from "@/lib/store";
 import type { CalmChoice, Screening, TypedText } from "@/lib/types";
@@ -20,7 +20,10 @@ export async function GET(request: Request, { params }: Context) {
 /**
  * POST /api/p/<token>: one thing the patient does.
  *   {do: "tap", item, value}   value 0 to 3, or null for "Prefer not to answer"
- *   {do: "type", item, text}   saved and checked by the word list first, then read by M1. Never refused, also not after the end
+ *   {do: "type", item, text, box}   saved and checked by the word list. Never refused, also not after the end.
+ *                              Replies at once. `read` is the id when M1 has to read it
+ *   {do: "draft", item, text, box}  the same for words still in the box. M1 does not read them
+ *   {do: "read", id}           M1 reads a saved text, once
  *   {do: "calm", choice}        told, continue or stop. No choice handles a flag
  *   {do: "finish"} {do: "stop"}
  */
@@ -30,6 +33,7 @@ export async function POST(request: Request, { params }: Context) {
   const body = await readJsonBody(request);
   const item = String(body?.item ?? "");
   let typed: TypedText | undefined;
+  let read: string | undefined;
   const change = async (fn: (s: Screening) => void): Promise<Screening> => updateScreening(found.id, fn);
   try {
     let s: Screening;
@@ -39,10 +43,17 @@ export async function POST(request: Request, { params }: Context) {
         s = await change((x) => tap(x, item, body.value as number | null));
         break;
       case "type":
+      case "draft":
         s = await change((x) => {
-          typed = addTyped(x, item, String(body.text ?? ""));
+          typed = addTyped(x, item, String(body.text ?? ""), undefined, { box: body.box ? String(body.box).slice(0, 40) : undefined, draft: body.do === "draft" });
         });
-        if (typed?.reader === "pending") {
+        if (typed?.reader === "pending" && !typed.draft) read = typed.id;
+        break;
+      case "read":
+        s = await change((x) => {
+          typed = startReading(x, String(body.id ?? ""));
+        });
+        if (typed) {
           const reading = await readTyped(s, typed, makeAsk(undefined, s.sample ? (await loadSample(s.sample))?.dir : undefined));
           const id = typed.id;
           s = await change((x) => applyReading(x, id, reading));
@@ -64,7 +75,7 @@ export async function POST(request: Request, { params }: Context) {
       default:
         return errorResponse({ title: "Not understood", message: "Reload the page and try again." });
     }
-    return NextResponse.json({ view: patientView(s, body.do === "type" ? item : undefined, typed?.id) });
+    return NextResponse.json({ view: patientView(s, ["type", "draft", "read"].includes(String(body.do)) ? item : undefined, typed?.id), read });
   } catch (err) {
     if (err instanceof PatientError) return errorResponse({ title: "Please check", message: err.message }, 409);
     throw err;

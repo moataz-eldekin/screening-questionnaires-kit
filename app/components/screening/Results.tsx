@@ -98,7 +98,8 @@ function Trend({ s, r }: { s: Screening; r: Result }) {
 const readerLine = (t: TypedText): string => {
   if (t.matched.length) return `Urgent flag from the word list (${t.matched.join(", ")}). M1 was not asked.`;
   if (t.reader === "concern") return `Urgent flag from M1${t.readerNote ? `: ${t.readerNote}` : ""}.`;
-  if (textUnread(t)) return `For a person to read. ${t.instruction ? "It talks to an AI." : t.partly && t.reader !== "skipped" ? "It is long, and M1 read only the first part." : (t.readerNote ?? "")}`;
+  if (textUnread(t)) return `For a person to read. ${t.instruction ? "It talks to an AI." : t.partly && t.reader !== "skipped" ? "It is long, and M1 read only the first part." : (t.readerNote ?? (t.draft ? "It was never sent, so M1 did not read it." : "M1 did not read it."))}`;
+  if (t.draft) return "The patient has not sent it yet.";
   if (t.reader === "pending") return "M1 is reading it.";
   return "The word list and M1 raised no flag. That does not make it safe: please read it.";
 };

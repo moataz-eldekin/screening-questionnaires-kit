@@ -92,8 +92,14 @@ export type TypedText = {
   instruction: boolean;
   /** Longer than M1 may read. The word list checked all of it, M1 only the beginning, so a person has to read it. */
   partly?: boolean;
-  /** Sent after the questions had ended. */
+  /** It came after the questions had ended. It has its own flag and review, and never changes the questionnaire. */
   late?: boolean;
+  /** In the box but never sent: saved while the patient typed. The word list ran on it, M1 did not. */
+  draft?: boolean;
+  /** The text box it came from, so a draft and the text sent from it are one entry. */
+  box?: string;
+  /** When the request to M1 started, so it is never sent twice. */
+  readAt?: string;
   reader: ReaderState;
   readerWords?: string;
   readerNote?: string;

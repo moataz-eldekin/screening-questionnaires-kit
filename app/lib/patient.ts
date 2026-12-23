@@ -5,14 +5,14 @@
 import { randomUUID } from "node:crypto";
 import crisis from "../config/crisis.json";
 import { MAX_M1_CHARS, MAX_READ_PER_ITEM, MAX_READ_PER_SCREENING, PATIENT_LINK_HOURS } from "./config";
-import { calmDue, isClosed, isExpired } from "./flags";
+import { calmDue, isClosed, isExpired, ON_ITEM9 } from "./flags";
 import { currentItem, steps } from "./flow";
 import { DIFFICULTY, instrumentOf, INSTRUMENTS, ITEM9, itemText, optionsFor } from "./instruments";
 import { matchRequest, parseMatch, parseSafety, safetyRequest } from "./reader";
-import { checkTyped, isPlainNo, looksLikeInstruction } from "./safety";
+import { checkTyped, isPlainNo, looksLikeInstruction, startsPlainNo } from "./safety";
 import { latest } from "./score";
 import { SullyError, type ChatRequest, type ChatResult } from "./sully";
-import { textUnread } from "./typed";
+import { PENDING_MS, textReviewed, textUnread } from "./typed";
 import type { ApiCall, CalmChoice, Screening, TypedText } from "./types";
 
 export type Ask = (request: ChatRequest, label: string) => Promise<ChatResult>;
@@ -49,27 +49,58 @@ function itemFor(s: Screening, item: string): string {
   return currentItem(s) ?? s.answers[s.answers.length - 1]?.item ?? steps(s)[0];
 }
 
+/** A clinician already acted on this entry or read it, so its words may not change any more. */
+const handled = (s: Screening, t: TypedText) => Boolean(s.resolutions[`text-${t.id}`] || s.resolutions[`unread-${t.id}`] || textReviewed(s, t));
+
 /**
  * Keeps the text word for word and runs the word list on all of it, before any request to M1.
  * Text is never refused, except when it is empty: not after the questions ended, not from a second tab,
  * and not for its length. What M1 will not read goes to a person.
+ *
+ * `draft` = still in the box, not sent. A later text from the same box that holds all of the draft takes its
+ * place. Any other change is a new entry, so no words get lost.
  */
-export function addTyped(s: Screening, where: string, text: string, at = new Date().toISOString()): TypedText {
+export function addTyped(s: Screening, where: string, text: string, at = new Date().toISOString(), from: { box?: string; draft?: boolean } = {}): TypedText {
   const kept = text.replace(/\r/g, "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").trim();
   if (!kept) throw new PatientError("Type a few words, or tap an answer.");
   const item = itemFor(s, where);
-  const before = s.typed[s.typed.length - 1]?.text;
-  const matched = checkTyped(item, kept, before);
-  const t: TypedText = { id: randomUUID().slice(0, 8), item, text: kept, at, matched, instruction: looksLikeInstruction(kept), reader: "pending" };
+  const late = isClosed(s);
+  const old = from.box ? s.typed.filter((x) => x.box === from.box).pop() : undefined;
+  // The same words again, for example because the first reply never arrived.
+  if (old && (old.text === kept ? from.draft || !old.draft : from.draft && !old.draft && old.text.includes(kept))) return old;
+  const grows = old?.draft && kept.includes(old.text) && !handled(s, old) && Boolean(old.late) === late ? old : undefined;
+  const others = s.typed.filter((x) => x !== grows);
+  const before = others[others.length - 1]?.text;
+  let matched = checkTyped(item, kept, before);
+  // "n" or "not at" on item 9, while the patient is still typing a plain no.
+  if (from.draft && item === ITEM9 && matched[0] === ON_ITEM9 && startsPlainNo(kept)) matched = [];
+  const t: TypedText = grows ?? { id: randomUUID().slice(0, 8), item, text: kept, at, matched: [], instruction: false, reader: "pending", ...(from.box ? { box: from.box } : {}) };
+  // A match is never taken back.
+  Object.assign(t, { text: kept, at, matched: [...new Set([...t.matched, ...matched])], instruction: t.instruction || looksLikeInstruction(kept) });
   if (kept.length > MAX_M1_CHARS) t.partly = true;
-  if (isClosed(s)) t.late = true;
-  const read = s.typed.filter((x) => x.reader !== "skipped");
+  if (late) t.late = true;
+  if (from.draft) t.draft = true;
+  else delete t.draft;
+  if (!grows) s.typed.push(t);
+  if (t.draft) return t;
+
+  const read = others.filter((x) => x.reader !== "skipped" && !x.draft);
   const skip = (reader: "clear" | "skipped", why: string) => Object.assign(t, { reader, readerNote: why, reply: { kind: "tap" } });
-  if (matched.length) skip("skipped", "The word list had already raised the flag.");
+  if (t.matched.length) skip("skipped", "The word list had already raised the flag.");
   else if (item === ITEM9 && isPlainNo(kept)) skip("clear", "A plain no, read by plain code. Not an answer: the patient still has to tap.");
   else if (t.late) skip("skipped", "It came after the questions had ended, so M1 did not read it.");
   else if (read.length >= MAX_READ_PER_SCREENING || read.filter((x) => x.item === item).length >= MAX_READ_PER_ITEM) skip("skipped", "Over the reading limit, so M1 did not read it.");
-  s.typed.push(t);
+  return t;
+}
+
+/**
+ * True once for a sent text that M1 has to read. The page asks for the reading after the text is saved. If it asks
+ * too late or never, the text is already waiting for a person.
+ */
+export function startReading(s: Screening, id: string, now = Date.now()): TypedText | undefined {
+  const t = s.typed.find((x) => x.id === id);
+  if (!t || t.draft || t.readAt || t.reader !== "pending" || now - Date.parse(t.at) > PENDING_MS) return undefined;
+  t.readAt = new Date(now).toISOString();
   return t;
 }
 
@@ -109,6 +140,8 @@ export function applyReading(s: Screening, id: string, r: Reading): void {
   // A saved concern is never replaced by a later, calmer reading.
   if (t.reader !== "pending") return;
   Object.assign(t, { reader: r.reader, readerWords: r.readerWords, readerNote: r.readerNote, reply: r.reply, instruction: t.instruction || r.instruction === true });
+  // A signed screening keeps its form. The text has its own flag.
+  if (s.signed) t.late = true;
 }
 
 /** The buttons as the patient sees them, for staff. */

@@ -18,6 +18,16 @@ npm test
 
 Offline, no keys, no cost. `tests/review.ts` holds the defects an independent review found.
 
+The patient screen in a real browser, with slow, late and failed replies. No keys, no cost, about 3 minutes:
+
+```bash
+pip install playwright && playwright install chromium
+SULLY_API_KEY= SULLY_ACCOUNT_ID= npm run dev -- -p 3262   # demo mode, in another terminal
+npm run test:browser                                      # each test 3 times
+```
+
+The live eval:
+
 ```bash
 npm run dev -- -p 3260
 python3 scripts/eval.py sessions --runs 2      # about $0.12 with the judge
@@ -47,10 +57,11 @@ Restart the dev server after a change in `lib/` or `config/`.
 | `lib/flags.ts` | Every flag, worked out from the logs |
 | `lib/typed.ts` | What a typed text means for the flags, and who reviewed it |
 | `lib/facts.ts`, `lib/note.ts` | The facts, M1's sentences, the checks, what blocks signing |
-| `lib/denial.ts` | Finds "denies", "no thoughts of" and the like in an edited note |
+| `lib/denial.ts` | Finds a clinician's own line about suicide, self-harm, safety or item 9 in the note |
 | `lib/trend.ts`, `lib/exports.ts` | Earlier totals, FHIR, CSV, copied text |
 | `lib/ask.ts` | One request to M1, or the recorded reply in demo mode |
 | `lib/samples.ts` | Plays a sample session |
-| `app/p/[token]` | The patient screen |
+| `app/p/[token]`, `components/patient/PatientScreen.tsx` | The patient screen |
+| `lib/outbox.ts` | Every typed word leaves the browser through here, in order |
 
 Records are JSON files under `data/` (gitignored). Use a real database before real patient data.

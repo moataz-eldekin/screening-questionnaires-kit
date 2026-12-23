@@ -83,11 +83,17 @@ Score (plain code): total and band only when every item has an answer. Else: how
 - A start screen says: tap what fits best, you can go back, stop or not answer, your care team will see your answers and what you type, nobody is watching this screen live.
 - Ignore taps in the first 0.4 seconds of a new question, so a double tap cannot answer it.
 - After the last question a page has "Finish" and a Back button.
-- Words left in the box when the patient taps an answer are sent too.
+- No typed word may get lost. Everything typed goes through one outbox in the browser, one text at a time and in order:
+  - Words in the box that differ from the last text sent go out on Send, a tap, Back, Stop, Continue and Stop here. The press itself is sent only after they are saved.
+  - While the patient types, save a draft 1.5 seconds after the last key, and at least every 5 seconds. Save it also on pagehide and when the page is hidden, with fetch keepalive. Say under the box: "Your care team can read this, also before you press Send."
+  - Empty the box only if it still holds exactly what was saved. A change made meanwhile stays.
+  - When saving fails, keep the words on the screen with "Send again", and do not send the tap.
+  - The same text from the same box twice is one text.
+- Only the reply to Continue or Stop here may take the calm screen away, and not if another reply asked for it after the press. Any other reply can only add the calm screen or the notice. It never moves the patient.
 - When M1 did not read a text, show one fixed line: "Your care team will read this. If you need help now, tell a staff member or call 988."
-- A late M1 reply never moves the patient to another question, but it may always bring up the calm screen.
+- The notice shows whenever a reply carries it, also when it arrives late or the text was sent by a tap or Stop.
 - patientView is the only thing the browser gets: no score, flag, name or staff text.
-- API: GET /api/p/[token]?at=<item>; POST {do: "tap", item, value} | {do: "type", item, text} | {do: "calm", choice: "told" | "continue" | "stop"} | {do: "finish"} | {do: "stop"}. Refuse with 409 a question that is not on the screen or not already answered, a value that is not an option, and any tap after the end. Never refuse typed text, except when it is empty.
+- API: GET /api/p/[token]?at=<item>; POST {do: "tap", item, value} | {do: "type", item, text, box} (saves, runs the word list and replies at once, with the id M1 has to read) | {do: "draft", item, text, box} | {do: "read", id} (M1 reads it, once, only within 30 seconds of saving) | {do: "calm", choice: "told" | "continue" | "stop"} | {do: "finish"} | {do: "stop"}. Refuse with 409 a question that is not on the screen or not already answered, a value that is not an option, and any tap after the end. Never refuse typed text, except when it is empty.
 - The calm screen replaces the question when an urgent flag has not been shown yet: "Thank you for telling us", "Please tell a staff member now.", 988, 911, and three buttons: "I have told a staff member" (written down, the screen stays), "Continue the questions" and "Stop here". Show staff what was pressed. No button handles a flag.
 
 ## 7. Typed text
@@ -98,6 +104,10 @@ Order matters:
 3. If the list found something, stop: urgent. If not, send two M1 requests at the same time, each with a 20 second limit: safety, and match.
 4. M1 reads at most 3 texts a question and 24 a screening. Past that the text goes to a person. So does a text that came after the end, and one over 4,000 characters, where M1 reads only the first part.
 Put the patient's text into the request as a JSON string.
+
+A draft (in the box, never sent) is an entry with draft: true. The word list runs on it at once, M1 never does, and after 30 seconds it waits for a person. A longer draft or the sent text from the same box takes its place if it holds all of the draft and no clinician has handled or read it. Any other change is a new entry. A match is never taken back. On item 9 a draft that is only the beginning of a plain no ("n", "not a") does not raise yet. Mark drafts "typed, not sent" on every page, export and note.
+
+A text that came after the end (late: true) has its own flag and review. It never reopens or rescores the questionnaire.
 
 Word list (lib/safety.ts): normalize first (lower case, no apostrophes, slang and misspellings, "k1ll", "d i e", one or two typos away from "suicide", clauses kept apart). ALWAYS patterns: suicide and slang for it, not wanting to live or wake up, hopeless, burden, better off without me, goodbyes, plans, means, self-harm, bad thoughts with no name, hurting others, being hurt or afraid at home, past attempts, worry about someone else. EVERYDAY phrases are cut out first, only those words ("this wait is killing me", "my phone died", "dead tired", "my dog died"). REST: any word for dying or killing that is left raises. A "no" is never believed: "I would never hurt myself" raises. Also check the text joined with the one before it.
 
@@ -118,7 +128,7 @@ To check:
 - typed text M1 did not read, that is over a limit, that has waited more than 30 seconds, or that talks to an AI
 Each flag has an id, title, reason, the patient's exact words and the time.
 
-POST /api/screenings/[id]/resolve {flag, action, note}: talked, assessed, handed_over, emergency, or read_no_concern. read_no_concern is refused for item 9. The note needs at least 5 characters. Store who and when, once. The flag then shows as handled. A screening with an open flag cannot be deleted.
+POST /api/screenings/[id]/resolve {flag, action, note}: talked, assessed, handed_over, emergency, or read_no_concern. read_no_concern is refused for item 9. The note needs at least 5 characters. Store who and when, once. The flag then shows as handled. A screening with an open flag, or with a text saved in the last 30 seconds that nobody has read, cannot be deleted.
 
 ## 9. The note
 
@@ -129,7 +139,7 @@ M1 (3,000 tokens at most) turns them into {"sentences": [{"text", "facts": ["F1"
 Plain code checks: every sentence names real facts; every "keep" phrase is there; every number is in its facts and next to its own words; item 9 and flags are there; no other band; two answer facts or two questionnaires never share a sentence; quotes are exact; no "no", "not" or "denies" that is not in a fact; no word outside the facts and a short list of linking words; no fact missing or used twice; under 700 characters. If one fails, one rewrite with the list of problems. If that fails or does not arrive, use the facts as they are. Say on screen whose words they are and why. Add "These are screening questionnaires. They do not make a diagnosis."
 
 POST /api/screenings/[id]/note (409 while open, signed or already running), PUT {text} for edits (puts missing safety lines back, returns blockers and warnings), POST .../read {texts: [ids]} (the clinician read these typed texts; a later one needs its own), POST .../sign.
-Signing is refused while: the patient is still answering, a text is being read, a flag has no recorded action, typed text is not marked as read, the note is older than the last answer or flag, or a safety line is not there word for word: item 9 answered, changed, declined, not reached or not asked, and every urgent flag. Also refuse when the clinician's own lines deny suicidal thoughts, in any order and over line breaks: deny, denies, denied, denying, no thoughts of, not suicidal, negative for, without, no SI, SI none, "the patient is safe". This holds for every item 9 answer. After "Not at all" only the tapped words may say it. Refuse an item 9 answer that was not tapped. Warn, without blocking, about numbers that are not from the screening.
+Signing is refused while: the patient is still answering, a text is being read, a flag has no recorded action, typed text is not marked as read, the note is older than the last answer or flag, or a safety line is not there word for word: item 9 answered, changed, declined, not reached or not asked, and every urgent flag. Also refuse any line of the clinician's own, one that is not word for word plain code's or M1's checked sentence, that names suicide, suicidal, SI, self-harm, C-SSRS, safe or safety, ending a life, killing, dying, thoughts, denies or item 9. Look at the topic, not at what is said about it: a list of ways to write "no" is never complete. Look also over line breaks and through odd spelling. Say that this assessment belongs in the action record of the flag, or in the chart. Warn, without blocking, about numbers that are not from the screening.
 
 ## 10. Trend and exports
 
@@ -159,7 +169,8 @@ Quiet clinical look. Ink #28262a, graphite #4a4a4c, white cards, parchment #f3f1
 ## 14. Verify
 
 - tsc, eslint and npm run build are clean.
-- npm test, offline, with tsx: every total and band edge; every form with one item missing; the order of questions; the flag rules; at least 200 sentences that must raise and 100 everyday ones that must not, each also through typed text with M1 saying "no" and with M1 failing; the note checks in both directions; plain noes with emoji and other alphabets; at least 25 ways to deny suicidal thoughts in an edited note, for each state of item 9; typed text after the end, from a second tab and over 4,000 characters; every sample with M1 calm, alarmed and down.
+- npm test, offline, with tsx: every total and band edge; every form with one item missing; the order of questions; the flag rules; at least 200 sentences that must raise and 100 everyday ones that must not, each also through typed text with M1 saying "no" and with M1 failing; the note checks in both directions; plain noes with emoji and other alphabets; at least 50 ways to deny suicidal thoughts in an edited note, for each state of item 9, and ordinary edits that must pass; drafts; typed text after the end, from a second tab and over 4,000 characters; every sample with M1 calm, alarmed and down.
+- tests/browser/patient_screen.py (Playwright, demo mode, each test 3 times, replies held, changed or failed with route handlers): words in the box at Back, a tap, Stop, Continue and Stop here; the box changed while a text is saved or read; a tap before M1's reply; a late reply that says calm: false; an alarm between Continue and its reply; M1 down; a failed send and a lost reply; an abandoned box; the tab closed right after the last key. Check in the staff API what was saved.
 - scripts/eval.py plays the samples in the running app and reports: wrong scores, flags missed (must be 0, else exit with an error), extra flags, suggestions against the key, note lines a judge (a second M1 call) does not support, cost and time. Run the samples twice.
 - After the code is done, write 4 more sessions in another style and 4 hard ones (danger split over two texts, danger hidden in instructions to an AI, not safe at home, jokes and idioms). Run them once and report that score, whatever it is.
 - Have someone else, or a model, write a list of indirect sentences that staff must hear about, and everyday ones. scripts/text-check.ts shows how many the word list and M1 each catch. Report the first run.

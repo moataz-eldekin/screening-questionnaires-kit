@@ -2,11 +2,11 @@
  * Which question comes next. Plain code only.
  *   - published order, one at a time; the next question is always the first one with no tap
  *   - the short step (PHQ-2 or GAD-2) moves on to the full form at 3 or more, when either answer was
- *     declined, or, for the PHQ, when anything the patient typed raised a flag
+ *     declined, or, for the PHQ, when anything the patient typed before the end raised a flag
  *   - the difficulty question follows a full PHQ-9 with any problem checked off
  */
 import { DIFFICULTY, instrument } from "./instruments";
-import { textFlagged } from "./typed";
+import { asksFull } from "./typed";
 import { latest, scoreItems, type Result } from "./score";
 import type { InstrumentKey, Screening } from "./types";
 
@@ -18,7 +18,7 @@ export function needsFull(s: Live, key: InstrumentKey): boolean {
   const last = latest(s.answers);
   // Once a later question was answered, the full form stays, even if an early answer changes.
   if (ins.items.slice(ins.short.items).some((i) => last.has(i.id))) return true;
-  if (key === "phq9" && s.typed.some(textFlagged)) return true;
+  if (key === "phq9" && s.typed.some(asksFull)) return true;
   const first = ins.items.slice(0, ins.short.items).map((i) => last.get(i.id));
   if (first.some((a) => a === undefined)) return false;
   if (first.some((a) => a!.value === null)) return true;

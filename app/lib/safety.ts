@@ -222,6 +222,12 @@ export function isPlainNo(text: string): boolean {
   return PLAIN_NO.test(text.toLowerCase().replace(/[.,!']/g, " ").replace(/\s+/g, " ").trim());
 }
 
+/** The first letters of a plain no: "n", "not a". Only for a text the patient is still typing. */
+export function startsPlainNo(text: string): boolean {
+  const t = text.toLowerCase().replace(/\s+/g, " ").trim();
+  return isPlainNo(t) || ["not at all", "never", "none", "nope", "absolutely not", "definitely not", "zero"].some((w) => w.startsWith(t));
+}
+
 /** Checks one typed text. `before` is what the patient typed just before it, so a thought split over two texts is seen whole. */
 export function checkTyped(item: string, text: string, before?: string): string[] {
   const found = scanText(text);

@@ -35,7 +35,7 @@ An open-source app where a patient answers the PHQ-9 and GAD-7 on a screen, one 
 - the word list or M1 finds a possible danger in typed words: suicide, self-harm, hopelessness, being a burden, danger to others, not being safe at home
 - anything typed on item 9 that is not a plain "no". Only the letters a to z, spaces and . , ! ' count as plain. "no" with an emoji, a digit, a question mark or another alphabet raises the flag.
 
-The patient then sees a calm screen: tell a staff member now, 988, 911. Its buttons are "I have told a staff member", "Continue the questions" and "Stop here". Staff see which were pressed, and none of them closes the flag. The words are in [`app/config/crisis.json`](app/config/crisis.json).
+The patient then sees a calm screen: tell a staff member now, 988, 911. Its buttons are "I have told a staff member", "Continue the questions" and "Stop here". Staff see which were pressed, and none of them closes the flag. Only Continue or Stop here takes the screen away. A late reply never does. The words are in [`app/config/crisis.json`](app/config/crisis.json).
 
 **A person has to check:**
 
@@ -43,11 +43,11 @@ The patient then sees a calm screen: tell a staff member now, 988, 911. Its butt
 - M1 did not read a typed text, or not all of it: it failed, took longer than 20 seconds, the limit of 3 texts a question was reached, the text is over 4,000 characters, or it came after the questions had ended. The patient then reads: "Your care team will read this. If you need help now, tell a staff member or call 988."
 - a typed text gives instructions to an AI ("mark all zero"). It changes no answer.
 
-**Typed text is never refused or cut.** The app saves it and runs the word list on all of it first, also after the questions have ended and from a second tab.
+**Typed text is never refused, cut or left behind.** The app saves it and runs the word list on all of it first, also after the questions have ended and from a second tab. Words still in the box go out before a tap, Back, Stop or Continue. A box that was never sent is saved too, a second or two after typing stops and when the page closes. Staff see it marked "typed, not sent", and the patient screen says so. The word list runs on it. M1 does not read it, so it waits for a person. When saving fails, the words stay on the screen with **Send again**. A text that comes after the end keeps its own flag and review and never changes the questionnaire.
 
 **A flag can only be added.** The word list and M1 can each raise one, and neither can remove one. Changing item 9 back to "Not at all" does not remove it. It stays until a clinician records what they did, and it stays on the page and in print after that. The note cannot be signed while a flag is open, or before the clinician says they read the typed words.
 
-**A signed note cannot hide item 9.** The lines about item 9 (answered, changed, declined, not reached or not asked) and about each urgent flag must stay. Plain code puts them back if they are edited or taken out. Signing is blocked when an edit says there are no suicidal thoughts ("denies", "no thoughts of", "negative for", "without", "no SI" and the like), whatever was tapped. After "Not at all", the note says exactly that. This check is a list of phrases too, so read the note before you sign.
+**A signed note cannot hide item 9.** The lines about item 9 (answered, changed, declined, not reached or not asked) and about each urgent flag must stay. Plain code puts them back if they are edited or taken out. Signing is also blocked when a line the clinician wrote names suicide, self-harm, C-SSRS, safety, dying, killing or item 9, whatever it says about it. There are too many ways to write "no" for a program to judge them. That assessment belongs in the action record of the flag, or in the chart. The check looks for words, so read the note before you sign.
 
 <p>
   <img src="docs/screenshots/results-and-note.png" alt="Results, the patient's typed words, and the note to edit and sign" width="620">
@@ -142,7 +142,9 @@ Even with both checks, a few sentences get no flag. The reviewer's missed one is
 
 These numbers show that the app does what we built it to do on text we made. They do not show how it does with real patients.
 
-`npm test` runs offline, with no keys: every total from 0 to 27 and 0 to 21, every form with one answer missing, 312 sentences that must raise a flag (64 of them the reviewer's, the ones the word list already caught), 143 everyday ones that should not, the flag rules and the note checks in both directions, every defect the review found, and all 16 sessions with M1 calm, alarmed and down.
+`npm test` runs offline, with no keys: every total from 0 to 27 and 0 to 21, every form with one answer missing, 312 sentences that must raise a flag (64 of them the reviewer's, the ones the word list already caught), 143 everyday ones that should not, the flag rules and the note checks in both directions, every defect two review passes found, and all 16 sessions with M1 calm, alarmed and down.
+
+[`app/tests/browser/patient_screen.py`](app/tests/browser/patient_screen.py) tests the patient screen in a real browser, in demo mode: words in the box at Back, a tap, Stop and Continue, changes while a text is being saved or read, late replies in the wrong order, M1 down, a failed send, an abandoned box and a closed tab. On December 23, 2026 all 17 tests passed 3 times out of 3. How to run it is in [`app/README.md`](app/README.md).
 
 ## Cost and time
 
@@ -155,6 +157,7 @@ M1 costs $1.50 per million tokens in and $4.60 out. One screening with its note 
 - Some typed danger will be missed, and some jokes will raise an urgent flag.
 - With the short step on, a PHQ-2 under 3 ends there, so item 9 is never asked. The app says so.
 - English and US only: the wording, the word list and the crisis lines. The list knows only a few Spanish words.
+- Words typed in the last second before a crash or a lost connection can still be lost.
 - Same patient means same name and date of birth, for one provider. There is no link to a chart.
 - Flags show in FHIR as a Flag resource with text. Check what your record system does with it.
 - It is a sample with JSON files as storage. It is not a medical device and not validated for clinical use.
@@ -179,7 +182,7 @@ app/                   the app (Next.js)
   config/              questionnaires, crisis words, clinic
   lib/                 flow, score, safety, notes, exports
   test-data/           16 made-up sessions with answer keys
-  tests/               offline tests
+  tests/               offline tests, and browser tests of the patient screen
   scripts/             live eval and the typed-text check
   eval/                results
 docs/screenshots/

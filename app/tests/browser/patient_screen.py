@@ -1,0 +1,435 @@
+#!/usr/bin/env python3
+"""
+The patient screen in a real browser: no typed word may get lost, and the help screen may not go away by itself.
+
+  pip install playwright && playwright install chromium
+  SULLY_API_KEY= SULLY_ACCOUNT_ID= npm run dev -- -p 3262     # demo mode, in another terminal
+  python3 tests/browser/patient_screen.py                     # each test 3 times
+  python3 tests/browser/patient_screen.py --runs 1 --only back
+
+Run it in demo mode only: it types text that would go to M1. Slow, late and failed replies are made in the
+browser with route handlers. What was saved is checked in the staff API.
+"""
+import argparse, json, re, sys, time, traceback
+from playwright.sync_api import sync_playwright
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--base", default="http://localhost:3262")
+ap.add_argument("--runs", type=int, default=3)
+ap.add_argument("--only", help="part of a test name")
+A = ap.parse_args()
+
+NOTICE = "Your care team will read this. If you need help now, tell a staff member or call 988."
+HELP = "Thank you for telling us"
+ROPE = "I keep a rope in the shed"  # the word list raises it
+KEY = "my neighbor has my spare key"  # the word list does not, and in demo mode M1 gives no reading
+
+
+class Case:
+    """One screening with its own patient tab, on question 2."""
+
+    def __init__(self, browser, staff):
+        self.staff = staff
+        self.id = staff.post(A.base + "/api/screenings", data={"name": "Browser Test", "dob": "1980-01-01", "instruments": ["phq9"], "shortFirst": False, "earlier": []}).json()["id"]
+        page = staff.get(f"{A.base}/screenings/{self.id}").text()
+        self.path = "/p/" + re.search(r"/p/([A-Za-z0-9%._-]+)", page)[1]
+        self.context = browser.new_context(viewport={"width": 390, "height": 844})
+        self.page = self.context.new_page()
+        self.page.set_default_timeout(8000)
+        self.errors = []
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.log = []  # (what, "sent" or "answered")
+        self.rules = {}
+        self.page.route("**/api/p/**", self.route)
+        self.page.goto(A.base + self.path)
+        self.page.click("text=Start")
+        self.question(1)
+        self.tap("Several days")
+        self.question(2)
+
+    # Every request goes through here. A rule for one kind of request can hold, change or fail it.
+    def route(self, route):
+        what = "back" if route.request.method == "GET" else route.request.post_data_json["do"]
+        self.log.append((what, "sent"))
+        rule = self.rules.get(what)
+        if rule:
+            rule(route)
+        else:
+            route.continue_()
+        self.log.append((what, "answered"))
+
+    def question(self, n):
+        self.page.wait_for_selector(f"text=Question {n} of")
+        self.page.wait_for_timeout(450)  # taps in the first 0.4 seconds are ignored on purpose
+
+    def tap(self, label):
+        self.page.click(f"button:text-is('{label}')")
+
+    def type(self, text):
+        if not self.page.is_visible("#own-words"):
+            self.page.click("text=Say it in your own words")
+        self.page.fill("#own-words", text)
+
+    def send(self):
+        self.page.click("button:text-is('Send')")
+
+    def sees(self, text, timeout=6000):
+        self.page.wait_for_selector(f"text={text}", timeout=timeout)
+
+    def saved(self):
+        return self.staff.get(f"{A.base}/api/screenings/{self.id}").json()
+
+    def texts(self):
+        """[(text, was it sent)] as staff have it."""
+        return [(t["text"], not t.get("draft")) for t in self.saved()["screening"]["typed"]]
+
+    def wait_texts(self, want, seconds=6):
+        end = time.time() + seconds
+        while time.time() < end and self.texts() != want:
+            time.sleep(0.1)
+        assert self.texts() == want, f"saved {self.texts()}, expected {want}"
+
+
+def held(case, seconds, change=None):
+    """The server gets the request now, the browser gets the reply later."""
+
+    def rule(route):
+        reply = route.fetch()
+        body = reply.json()
+        if change:
+            change(body)
+
+        def give():
+            case.log.append((route.request.post_data_json["do"], "given"))
+            route.fulfill(response=reply, body=json.dumps(body))
+
+        timer(case, seconds, give)
+
+    return rule
+
+
+def timer(case, seconds, fn):
+    """Runs fn later without blocking the browser."""
+    case.later = getattr(case, "later", [])
+    case.later.append((time.time() + seconds, fn))
+
+
+def run_timers(case, until):
+    """Lets the page live for `until` seconds and gives out the held replies when their time comes."""
+    end = time.time() + until
+    while time.time() < end:
+        now = time.time()
+        for item in [x for x in getattr(case, "later", []) if x[0] <= now]:
+            case.later.remove(item)
+            item[1]()
+        case.page.wait_for_timeout(50)
+
+
+def calm(on):
+    def change(body):
+        body["view"]["calm"] = on
+        if on:
+            body["view"].pop("notice", None)
+
+    return change
+
+
+# ---------- the tests ----------
+
+
+def back(c):
+    """Words in the box when the patient presses Back."""
+    c.type(KEY)
+    c.page.click("button:has-text('Back')")
+    c.question(1)
+    assert c.texts() == [(KEY, True)]
+    c.sees(NOTICE)
+    assert c.page.is_visible("text=Question 1 of"), "the notice does not move the patient"
+    c.tap("Several days")
+    c.question(2)
+    c.type(ROPE)
+    c.page.click("button:has-text('Back')")
+    c.sees(HELP)
+    assert c.texts()[-1] == (ROPE, True) and any(f["level"] == "urgent" for f in c.saved()["flags"])
+
+
+def change_while_saving(c):
+    """The box changes before the server has answered."""
+    c.rules["type"] = held(c, 0.6)
+    c.type("tired")
+    c.send()
+    c.page.fill("#own-words", "tired and I took all my pills last night")
+    run_timers(c, 0.9)
+    assert c.page.input_value("#own-words") == "tired and I took all my pills last night", "the box is not wiped"
+    c.rules.clear()
+    c.sees(HELP)  # the draft raises it, without Send
+    assert c.texts() == [("tired", True), ("tired and I took all my pills last night", False)]
+    c.page.wait_for_timeout(450)
+    c.page.click("text=Continue the questions")
+    c.question(2)
+    assert c.texts() == [("tired", True), ("tired and I took all my pills last night", True)]
+
+
+def change_while_reading(c):
+    """The box changes while M1 is reading the first text."""
+    c.rules["read"] = held(c, 1.5)
+    c.type("tired")
+    c.send()
+    c.sees("Your words are saved")
+    c.type("tired and the neighbor has a key")
+    run_timers(c, 2)
+    assert c.page.input_value("#own-words") == "tired and the neighbor has a key"
+    c.tap("Not at all")
+    run_timers(c, 1)
+    assert c.texts()[-1] == ("tired and the neighbor has a key", True) and c.texts()[0] == ("tired", True)
+
+
+def tap_before_send(c):
+    """A tap with words in the box: the words are saved first, then the tap."""
+    c.rules["type"] = held(c, 0.8)
+    c.type(KEY)
+    c.log.clear()
+    c.tap("Not at all")
+    run_timers(c, 1.2)
+    c.question(3)
+    assert c.log.index(("type", "given")) < c.log.index(("tap", "sent")), f"the tap did not wait: {c.log}"
+    s = c.saved()["screening"]
+    assert s["typed"][0]["text"] == KEY and s["typed"][0]["at"] < s["answers"][-1]["at"], "text before tap"
+    assert s["answers"][-1]["value"] == 0 and not s["typed"][0].get("draft")
+
+
+def tap_before_reply(c):
+    """Send, then a tap before M1's reading is back. The notice shows on the next question."""
+    c.rules["read"] = held(c, 1.5)
+    c.type(KEY)
+    c.send()
+    c.sees("Your words are saved")
+    c.tap("Not at all")
+    c.question(3)
+    assert not c.page.is_visible(f"text={NOTICE}")
+    run_timers(c, 1.6)
+    c.sees(NOTICE)
+    assert c.page.is_visible("text=Question 3 of"), "a late reply does not move the patient"
+    c.tap("Not at all")
+    c.question(4)
+    assert not c.page.is_visible(f"text={NOTICE}"), "the notice goes with the next answer"
+
+
+def notice_before_tap_reply(c):
+    """The notice arrives while a tap is on its way. The reply to the tap does not take it away."""
+    c.rules["read"] = held(c, 0.5)
+    c.rules["tap"] = held(c, 1.2)
+    c.type(KEY)
+    c.tap("Not at all")
+    run_timers(c, 1.8)
+    c.question(3)
+    c.sees(NOTICE)
+
+
+def stop_with_words(c):
+    """Words in the box when the patient stops."""
+    c.rules["read"] = held(c, 0.8)
+    c.type(KEY)
+    c.page.click("text=Stop the questions")
+    c.page.click("text=Yes, stop")
+    c.sees("That was the last question")
+    run_timers(c, 1)
+    c.sees(NOTICE)
+    s = c.saved()
+    assert s["screening"]["state"] == "stopped" and c.texts() == [(KEY, True)]
+    assert any(f["kind"] == "unread_text" for f in s["flags"]), "a person has to read it"
+
+
+def continue_with_words(c):
+    """The help screen comes up while there are new words in the box."""
+    c.rules["read"] = held(c, 1, calm(True))
+    c.type("tired")
+    c.send()
+    c.sees("Your words are saved")
+    c.type("and the neighbor has a key")
+    run_timers(c, 1.2)
+    c.sees(HELP)
+    c.page.wait_for_timeout(450)
+    c.rules.clear()
+    c.page.click("text=Continue the questions")
+    c.question(2)
+    assert c.texts() == [("tired", True), ("and the neighbor has a key", True)]
+    assert not c.page.is_visible("#own-words"), "the box is empty and closed"
+
+
+def stop_here_with_words(c):
+    """The same with Stop here."""
+    c.rules["read"] = held(c, 1, calm(True))
+    c.type("tired")
+    c.send()
+    c.sees("Your words are saved")
+    c.type("and the neighbor has a key")
+    run_timers(c, 1.2)
+    c.sees(HELP)
+    c.page.wait_for_timeout(450)
+    c.rules.clear()
+    c.page.click("text=Stop here")
+    c.sees("That was the last question")
+    assert c.texts() == [("tired", True), ("and the neighbor has a key", True)]
+
+
+def late_calm_false(c):
+    """The reply to a tap was made before M1 found the danger, and arrives after the help screen."""
+    c.rules["read"] = held(c, 0.6, calm(True))
+    c.rules["tap"] = held(c, 1.4, calm(False))
+    c.type("tired")
+    c.send()
+    c.sees("Your words are saved")
+    c.tap("Not at all")
+    run_timers(c, 0.9)
+    c.sees(HELP)
+    run_timers(c, 1)
+    assert c.page.is_visible(f"text={HELP}"), "a late reply took the help screen away"
+    c.rules.clear()
+    c.page.click("text=I have told a staff member")
+    c.page.wait_for_timeout(400)
+    assert c.page.is_visible(f"text={HELP}"), "telling staff does not close it"
+    c.page.click("text=Continue the questions")
+    c.question(3)
+
+
+def alarm_after_continue(c):
+    """M1 finds another danger between the press on Continue and its reply."""
+    c.rules["read"] = held(c, 1, calm(True))
+    c.rules["calm"] = held(c, 1.2)
+    c.type("tired")
+    c.send()
+    c.sees("Your words are saved")
+    c.type("I want to end it all")
+    c.send()
+    c.sees(HELP)
+    c.page.wait_for_timeout(450)
+    c.page.click("text=Continue the questions")
+    run_timers(c, 2)
+    assert c.page.is_visible(f"text={HELP}"), "the second alarm was lost"
+    c.rules.clear()
+    c.page.click("text=Continue the questions")
+    c.question(2)
+
+
+def m1_down(c):
+    """M1 gives no reading (demo mode has none for new text), or the request itself fails."""
+    c.type("about four nights a week")
+    c.send()
+    c.sees(NOTICE)
+    c.tap("Not at all")
+    c.question(3)
+    c.rules["read"] = lambda route: route.abort()
+    c.type("my back again")
+    c.send()
+    c.sees(NOTICE)
+    assert c.texts() == [("about four nights a week", True), ("my back again", True)]
+
+
+def failed_send(c):
+    """No connection, then a server error. The words stay, and nothing overtakes them."""
+    for fail in (lambda route: route.abort(), lambda route: route.fulfill(status=500, body="{}")):
+        c.rules = {"type": fail, "draft": fail}
+        c.type(KEY)
+        c.send()
+        c.sees("What you typed was not sent")
+        assert c.page.input_value("#own-words") == KEY
+        c.log.clear()
+        c.tap("Not at all")
+        c.page.wait_for_timeout(600)
+        assert not any(what == "tap" for what, _ in c.log) and c.page.is_visible("text=Question 2 of"), "the tap waits for the words"
+        c.page.click("button:has-text('Back')")
+        c.page.wait_for_timeout(400)
+        assert c.page.input_value("#own-words") == KEY and c.page.is_visible("text=Question 2 of")
+        assert c.texts() == []
+    c.rules = {}
+    c.page.click("text=Send again")
+    c.wait_texts([(KEY, True)])
+    c.page.wait_for_selector("text=What you typed was not sent", state="detached")
+    c.tap("Not at all")
+    c.question(3)
+    assert c.texts() == [(KEY, True)], "saved once"
+
+
+def lost_reply(c):
+    """The server saved the text, but its answer never arrived. Sending again does not save it twice."""
+
+    def rule(route):
+        route.fetch()
+        route.abort()
+
+    c.rules["type"] = rule
+    c.type(KEY)
+    c.send()
+    c.sees("What you typed was not sent")
+    c.rules = {}
+    c.page.click("text=Send again")
+    c.sees(NOTICE)
+    assert c.texts() == [(KEY, True)]
+
+
+def abandoned_box(c):
+    """The patient types and presses nothing."""
+    c.type("I sit in the car a lot")
+    c.wait_texts([("I sit in the car a lot", False)])
+    assert c.staff.delete(f"{A.base}/api/screenings/{c.id}").status == 409, "words nobody has read cannot be deleted"
+    c.page.fill("#own-words", "I sit in the car a lot with the garage closed")
+    c.wait_texts([("I sit in the car a lot with the garage closed", False)])
+    c.page.fill("#own-words", "fine")
+    c.wait_texts([("I sit in the car a lot with the garage closed", False), ("fine", False)])
+    page = c.staff.get(f"{A.base}/screenings/{c.id}").text()
+    assert "typed, not sent" in page, "staff see the mark"
+
+
+def close_tab(c):
+    """The tab closes right after the last key."""
+    c.page.unroute("**/api/p/**")
+    c.type(ROPE)
+    c.page.close(run_before_unload=True)
+    c.wait_texts([(ROPE, False)])
+    assert any(f["level"] == "urgent" for f in c.saved()["flags"])
+
+
+def leave_page(c):
+    """The patient opens another page right after the last key, with a long text."""
+    c.page.unroute("**/api/p/**")
+    text = "Work has been busy. " * 300 + KEY
+    c.type(text)
+    c.page.goto("about:blank")
+    c.wait_texts([(text, False)])
+
+
+TESTS = [back, change_while_saving, change_while_reading, tap_before_send, tap_before_reply, notice_before_tap_reply, stop_with_words, continue_with_words, stop_here_with_words, late_calm_false, alarm_after_continue, m1_down, failed_send, lost_reply, abandoned_box, close_tab, leave_page]
+
+
+def main():
+    failed = 0
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        staff = browser.new_context().request
+        r = staff.post(A.base + "/api/auth/login", data={"email": "dr.rivera@example.com", "password": "change-me"})
+        assert r.ok, "log in failed"
+        assert "Demo mode" in staff.get(A.base + "/").text(), "Start the app in demo mode for this test."
+        for test in TESTS:
+            if A.only and A.only not in test.__name__:
+                continue
+            good = 0
+            for _ in range(A.runs):
+                case = Case(browser, staff)
+                try:
+                    test(case)
+                    assert not case.errors, case.errors
+                    good += 1
+                except Exception:
+                    print(traceback.format_exc(limit=2)[-900:])
+                if not case.page.is_closed():
+                    case.page.unroute_all(behavior="ignoreErrors")
+                case.context.close()
+            failed += good != A.runs
+            print(f"{'ok  ' if good == A.runs else 'FAIL'}  {test.__name__}: {good} of {A.runs}  {test.__doc__.strip()}", flush=True)
+        browser.close()
+    print("FAIL" if failed else "ok", f"patient screen in the browser, {A.runs} runs each")
+    sys.exit(1 if failed else 0)
+
+
+main()

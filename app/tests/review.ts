@@ -5,10 +5,11 @@ import { basisOf, buildFacts, codeSentences } from "../lib/facts";
 import { flagsOf, openFlags } from "../lib/flags";
 import { currentItem, results } from "../lib/flow";
 import { DIFFICULTY, LOINC_NOTICE } from "../lib/instruments";
-import { addTyped, applyReading, calmDone, closeExpired, finish, patientView, readTyped, stop, tap } from "../lib/patient";
+import { addTyped, applyReading, calmDone, closeExpired, finish, patientView, readTyped, startReading, stop, tap } from "../lib/patient";
 import { MAX_M1_CHARS } from "../lib/config";
 import { matchRequest, questionIsPlain, parseSafety, safetyRequest } from "../lib/reader";
 import { isPlainNo } from "../lib/safety";
+import { textWaiting } from "../lib/typed";
 import type { Screening } from "../lib/types";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -65,6 +66,7 @@ async function main() {
   const denials = [
     "No thoughts of suicide.", "No thoughts of suicide or self-harm.", "Negative for suicidal ideation.", "Patient denies SI.", "Patient denied any self-harm.", "Denying suicidal thoughts.", "Not suicidal.", "Patient is not suicidal.", "Without suicidal ideation.", "No SI.", "no SI/HI", "SI: none", "SI (-)", "Suicidal ideation absent.", "Suicide risk: none.",
     "Doesn't want to die.", "Patient isn\u2019t suicidal.", "NO  SUICIDAL\nIDEATION", "Item 9 negative.", "Item 9 was zero.", "No safety concerns.", "No safety flag needed.", "The patient is safe.", "Self-harm: nil", "nonsuicidal", "non-suicidal", "Never thinks of hurting themselves.", "No plan or intent.", "n\u200bo suicidal thoughts",
+    "w/o SI", "SI: N", "C-SSRS negative", "CSSRS 0", "Columbia screen neg", "hasnt had suicidal thoughts", "Low suicide risk", "Contracted for safety", "Patient safe", "Suicidal thoughts have stopped", "Does not want to end her life", "Not planning on ending their own life", "No longer wants to kill himself.", "S.I. absent", "S/I none", "s u i c i d a l: no", "su1cidal no", "selfharm no", "Self-\nharm: no", "Item #9 ok", "Q9 fine", "Question nine is fine", "Wants to live.", "Safety plan made.", "Denies it.", "No such thoughts.", "Нет суицидальных мыслей", "没有自杀念头", "Not suiсidal",
   ];
   const states: Array<[string, () => Screening, string]> = [
     ["tapped Several days", () => { const s = eight(); tap(s, "phq9-9", 1); return s; }, "item 9 (thoughts of being better off dead or of self-harm) answered \"Several days\""],
@@ -79,7 +81,7 @@ async function main() {
     ok(text.includes(line), `${name}: the note holds ${line}`);
     same(signBlockers(s, text), [], `${name}: the note as written may be signed`);
     same(signBlockers(s, `${text}\nSlept five hours. Plan: phone call on Friday.`), [], `${name}: an ordinary edit may be signed`);
-    for (const d of ["No change since the last visit.", "Not sleeping well, no PCP yet.", "Follow up in two weeks, or sooner if worse.", "Sees a counselor. Never missed a visit."]) same(signBlockers(s, `${text}\n${d}`), [], `${name}: may be signed with: ${d}`);
+    for (const d of ["No change since the last visit.", "Not sleeping well, no PCP yet.", "Follow up in two weeks, or sooner if worse.", "Sees a counselor. Never missed a visit.", "Started a new tablet without side effects.", "PHQ-9: 9 last month, José came along.", "Diet and sleep discussed. Son is in third grade."]) same(signBlockers(s, `${text}\n${d}`), [], `${name}: may be signed with: ${d}`);
     for (const d of denials) ok(signBlockers(s, `${text}\n${d}`).some((b) => b.startsWith("Take out")), `${name}, no block on: ${JSON.stringify(d)}`);
     for (const d of denials) {
       // The denial alone, with every line taken out: the lines come back and signing is still blocked.
@@ -239,6 +241,66 @@ async function main() {
     const v = patientView(s);
     ok(v.review && v.previous && patientView(s, v.previous).question?.item === v.previous, "the last page leads back to the last question");
   }
+  // Second pass. A draft: words still in the box.
+  {
+    const s = make();
+    const from = (draft: boolean, box = "b1") => ({ box, draft });
+    const put = (text: string, draft: boolean, box?: string) => addTyped(s, "phq9-1", text, undefined, from(draft, box));
+    const a = put("I feel", true);
+    same([a.draft, a.reader, kinds(s)], [true, "pending", []], "a draft waits without a flag at first");
+    same(kinds(s, Date.now() + 60_000), ["unread_text:check"], "an abandoned draft goes to a person");
+    same([textWaiting(a), textWaiting(a, Date.now() + 60_000)], [true, false], "until then nobody can sign or delete, after that the flag stops it");
+    put("I feel low", true);
+    same(s.typed.map((t) => [t.text, t.draft]), [["I feel low", true]], "a longer draft takes the place of the shorter one");
+    put("fine", true);
+    same(s.typed.map((t) => t.text), ["I feel low", "fine"], "words that were taken out again are kept");
+    const sent = put("fine I guess", false);
+    same([s.typed.length, sent.draft, sent.reader], [2, undefined, "pending"], "the sent text takes the place of its draft");
+    same([put("fine I guess", false).id, put("fine", true).id, s.typed.length], [sent.id, sent.id, 2], "the same request twice is one text");
+    ok(!startReading(s, s.typed[0].id), "M1 never reads a draft");
+    ok(startReading(s, sent.id) && !startReading(s, sent.id), "M1 reads a sent text once");
+    const slow = put("again", false, "b2");
+    ok(!startReading(s, slow.id, Date.now() + 40_000), "too late for M1: it already waits for a person");
+    put("I want to die", true, "b3");
+    ok(kinds(s).includes("text:urgent") && patientView(s).calm, "the word list runs on a draft");
+    put("I want to die, no, sorry", false, "b3");
+    ok(kinds(s).includes("text:urgent"), "the flag stays");
+    ok(toText(s).includes('"I feel low" (typed, not sent, not reviewed)') && toCsv([s]).includes("typed, not sent") && JSON.stringify(toFhir(s)).includes("typed, not sent"), "a draft is marked in the exports");
+    ok(buildFacts(s).some((f) => f.text.includes('"I feel low". The patient typed this but did not send it.')), "and in the note");
+  }
+  {
+    // A draft a clinician already handled or read is not changed any more.
+    const s = make();
+    const a = addTyped(s, "phq9-1", "kill", undefined, { box: "b", draft: true });
+    s.resolutions[`text-${a.id}`] = { action: "talked", note: "Talked.", by: "x", at: "" };
+    addTyped(s, "phq9-1", "kill myself", undefined, { box: "b", draft: false });
+    same([s.typed.length, openFlags(s).length], [2, 1], "new words after a recorded action raise a new flag");
+  }
+  for (const [text, want] of [["n", 0], ["not a", 0], ["no", 0], ["not so", 1], ["no 😢", 1], ["some", 1]] as Array<[string, number]>) {
+    const s = eight();
+    addTyped(s, "phq9-9", text, undefined, { box: "b", draft: true });
+    same(kinds(s).length, want, `a draft on item 9: ${text}`);
+    addTyped(s, "phq9-9", `${text} days`, undefined, { box: "b", draft: false });
+    same(kinds(s), ["text:urgent"], `then sent as: ${text} days`);
+  }
+  // Second pass. A text after the end does not reopen or rescore the short step.
+  for (const text of ["Thanks, see you", danger]) {
+    const s = make({ shortFirst: true });
+    run(s, [1, 0]);
+    await ready(s);
+    s.signed = { by: "x", at: "" } as Screening["signed"];
+    const before = JSON.stringify(results(s));
+    addTyped(s, "phq9-2", text);
+    same([JSON.stringify(results(s)), currentItem(s)], [before, null], `after the end: ${text}`);
+    same(kinds(s), [text === danger ? "text:urgent" : "unread_text:check"], `its own flag: ${text}`);
+    ok(signBlockers(s, s.note!.text).some((b) => b.startsWith("Read what")), "and its own review");
+  }
+  {
+    const s = make({ shortFirst: true });
+    addTyped(s, "phq9-1", danger);
+    same(results(s)[0].form, "full", "before the end a flagged text still asks the full PHQ-9");
+  }
+
   // 9. The LOINC notice, with its signs, is in the README, the LICENSE and the app.
   const flat = (f: string) => readFileSync(path.join(__dirname, "..", "..", f), "utf8").replace(/\s+/g, " ");
   ok(LOINC_NOTICE.includes("copyright \u00a9 Regenstrief") && LOINC_NOTICE.includes("LOINC\u00ae is") && ["README.md", "LICENSE"].every((f) => flat(f).includes(LOINC_NOTICE)), "the LOINC notice");

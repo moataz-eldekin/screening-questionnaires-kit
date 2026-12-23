@@ -16,15 +16,21 @@ export function textUnread(t: TypedText, now = Date.now()): boolean {
   if (textUrgent(t)) return false;
   return unclear(t) || (t.reader === "pending" && now - Date.parse(t.at) > PENDING_MS);
 }
-export function textFlagged(t: TypedText): boolean {
-  return textUrgent(t) || unclear(t);
+
+/** Saved in the last 30 seconds and not read yet. After that it is a flag. No signing and no deleting meanwhile. */
+export function textWaiting(t: TypedText, now = Date.now()): boolean {
+  return t.reader === "pending" && !textUnread(t, now);
+}
+/** Text that asks for the full PHQ-9. A text that came after the end does not: the questions are over. */
+export function asksFull(t: TypedText): boolean {
+  return !t.late && (textUrgent(t) || unclear(t));
 }
 
 /** A clinician pressed "I have read all of this" while this text was on the page. A later text needs its own. */
 export function textReviewed(s: Pick<Screening, "wordsRead">, t: TypedText): boolean {
   return s.wordsRead?.ids.includes(t.id) ?? false;
 }
-/** "reviewed by Elena Rivera, MD" or "not reviewed". Goes next to the words wherever they leave the app. */
+/** "reviewed by Elena Rivera, MD" or "not reviewed", and "typed, not sent" for a draft. Goes next to the words wherever they leave the app. */
 export function reviewMark(s: Pick<Screening, "wordsRead">, t: TypedText): string {
-  return textReviewed(s, t) ? `reviewed by ${s.wordsRead!.by}` : "not reviewed";
+  return `${t.draft ? "typed, not sent, " : ""}${textReviewed(s, t) ? `reviewed by ${s.wordsRead!.by}` : "not reviewed"}`;
 }

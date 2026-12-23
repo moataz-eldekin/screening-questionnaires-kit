@@ -2,14 +2,14 @@
  * The note. M1 turns plain code's facts into sentences. Plain code then checks every sentence.
  * If a check fails, M1 gets one rewrite. If that fails too, the whole note is plain code's own wording.
  */
-import { findDenial, plainLine } from "./denial";
+import { findTopic, plainLine } from "./denial";
 import { basisOf, buildFacts, codeSentences, isSafetyFact, NOT_A_DIAGNOSIS } from "./facts";
 import { flagsOf } from "./flags";
-import { INSTRUMENTS, ITEM9 } from "./instruments";
+import { INSTRUMENTS } from "./instruments";
 import { parseJson } from "./reader";
 import { M1_MODEL, SullyError, type ChatMessage, type ChatRequest } from "./sully";
 import type { Ask } from "./patient";
-import { textReviewed, textUnread } from "./typed";
+import { textReviewed, textWaiting } from "./typed";
 import type { ApiCall, CheckId, CheckResult, Fact, Issue, Note, NoteSentence, Screening } from "./types";
 
 const PROMPT = `You write the results of a patient questionnaire for a clinical note. You get numbered facts. Turn them into short, plain sentences.
@@ -198,7 +198,7 @@ export function keepSafetyLines(note: Note, text: string): { text: string; added
 export function signBlockers(s: Screening, text: string): string[] {
   const out: string[] = [];
   if (s.state === "open") out.push("The patient has not finished.");
-  if (s.typed.some((t) => t.reader === "pending" && !textUnread(t))) out.push("A typed text is still being read.");
+  if (s.typed.some((t) => textWaiting(t))) out.push("A typed text is still being read.");
   const open = flagsOf(s).filter((f) => !f.resolution).length;
   if (open) out.push(`${open} safety ${open === 1 ? "flag has" : "flags have"} no recorded action yet.`);
   if (s.typed.some((t) => !textReviewed(s, t))) out.push("Read what the patient typed, and say so there.");
@@ -208,16 +208,8 @@ export function signBlockers(s: Screening, text: string): string[] {
   for (const f of missingSafety(note, text)) out.push(`Keep this line as it is: ${f.text}`);
 
   const known = new Set([NOT_A_DIAGNOSIS, ...note.facts.map((f) => f.text), ...note.sentences.map((x) => x.text)].map(plainLine));
-  const nine = s.answers.filter((a) => a.item === ITEM9).map((a) => a.value);
-  const denial = findDenial(linesOf(text).filter((l) => !known.has(plainLine(l))), nine);
-  if (denial) {
-    const only = nine.length > 0 && nine.every((v) => v === 0);
-    out.push(
-      only
-        ? `Take out "${denial}". The screening shows one thing only: PHQ-9 item 9 answered "Not at all". Leave it in those words.`
-        : `Take out "${denial}". The screening does not show that the patient has no thoughts of suicide or self-harm. Write what you found where you record what you did about a flag, or in the chart.`,
-    );
-  }
+  const line = findTopic(linesOf(text).filter((l) => !known.has(plainLine(l))));
+  if (line) out.push(`Take out this line: "${line.length > 160 ? `${line.slice(0, 160)}...` : line}". Your own words about suicide, self-harm, safety or item 9 go in the action record of the flag, or in the chart. The note keeps only what the patient tapped and typed.`);
   return out;
 }
 
