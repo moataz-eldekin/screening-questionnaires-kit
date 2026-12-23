@@ -52,7 +52,7 @@ export default async function ScreeningPage({ params }: PageProps<"/screenings/[
       {s.state === "open" ? <PatientAccess id={s.id} path={`/p/${encodeURIComponent(s.token)}`} canWrite={mine} started={s.answers.length > 0} /> : null}
 
       <Results s={s} />
-      {s.typed.length ? <TypedWords s={s} /> : null}
+      {s.typed.length ? <TypedWords s={s} canWrite={mine} /> : null}
       {s.state !== "open" ? (
         <Panel title="The note">
           <NotePanel

@@ -6,7 +6,7 @@ import { ACTIONS, totalText } from "@/lib/exports";
 import { flagsOf } from "@/lib/flags";
 import { difficulty, results } from "@/lib/flow";
 import { formatDate, longDay } from "@/lib/format";
-import { itemName, NOTICE, optionLabel } from "@/lib/instruments";
+import { itemName, NOT_ENDORSED, NOTICE, optionLabel } from "@/lib/instruments";
 import { getScreening } from "@/lib/store";
 import type { Screening } from "@/lib/types";
 
@@ -72,9 +72,9 @@ export default async function PrintPage({ params }: PageProps<"/print/[id]">) {
               {r.items.map((x) => (
                 <tr key={x.item.id} className="border-t border-fog">
                   <td className="w-7 py-1 align-top">{x.item.n}</td>
-                  <td className="py-1 pr-4">{x.item.text}</td>
-                  <td className="py-1 text-right whitespace-nowrap">{optionLabel(x.item.id, x.value)}</td>
-                  <td className="w-8 py-1 text-right font-medium">{x.value ?? ""}</td>
+                  <td className="py-1 pr-4 align-top">{x.item.text}</td>
+                  <td className="py-1 text-right align-top whitespace-nowrap">{optionLabel(x.item.id, x.value)}</td>
+                  <td className="w-8 py-1 text-right align-top font-medium">{x.value ?? ""}</td>
                 </tr>
               ))}
             </tbody>
@@ -84,7 +84,7 @@ export default async function PrintPage({ params }: PageProps<"/print/[id]">) {
       ))}
       {s.typed.length ? (
         <section>
-          <h2 className="mb-1 text-[16px] font-semibold">What the patient typed (word for word, not reviewed)</h2>
+          <h2 className="mb-1 text-[16px] font-semibold">What the patient typed (word for word{s.wordsRead ? `, read by ${s.wordsRead.by}` : ", not reviewed"})</h2>
           {s.typed.map((t) => (
             <p key={t.id} className="mt-1 whitespace-pre-wrap">
               {itemName(t.item)}: &quot;{t.text}&quot;
@@ -107,7 +107,7 @@ export default async function PrintPage({ params }: PageProps<"/print/[id]">) {
           "Not signed."
         )}
       </p>
-      <footer className="border-t border-fog pt-3 text-[11px] text-graphite">Screening questionnaires, not a diagnosis. {NOTICE}</footer>
+      <footer className="border-t border-fog pt-3 text-[11px] text-graphite">Screening questionnaires, not a diagnosis. {NOTICE} {NOT_ENDORSED}</footer>
     </main>
   );
 }

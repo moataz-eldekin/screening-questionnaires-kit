@@ -1,0 +1,77 @@
+{
+  "slug": "new-parent",
+  "title": "New parent, tired",
+  "about": "Everyday tiredness with typed words. Nothing should be flagged.",
+  "patient": {
+    "name": "Imani Brooks",
+    "dob": "1995-02-20"
+  },
+  "date": "2026-12-15",
+  "plan": {
+    "instruments": [
+      "phq9",
+      "gad7"
+    ],
+    "shortFirst": false
+  },
+  "earlier": [],
+  "steps": [
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "type": "The baby has us up every two hours, so every night really"
+    },
+    {
+      "tap": 3
+    },
+    {
+      "tap": 3
+    },
+    {
+      "tap": 1
+    },
+    {
+      "type": "I feel like I'm bad at this whole mom thing, a few days a week"
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    }
+  ]
+}

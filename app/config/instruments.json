@@ -49,7 +49,7 @@
         { "id": "phq9-6", "n": 6, "short": "feeling bad about self", "text": "Feeling bad about yourself - or that you are a failure or have let yourself or your family down", "loinc": "44258-2" },
         { "id": "phq9-7", "n": 7, "short": "concentration", "text": "Trouble concentrating on things, such as reading the newspaper or watching television", "loinc": "44252-5" },
         { "id": "phq9-8", "n": 8, "short": "moving slowly or restless", "text": "Moving or speaking so slowly that other people could have noticed? Or the opposite - being so fidgety or restless that you have been moving around a lot more than usual", "loinc": "44253-3" },
-        { "id": "phq9-9", "n": 9, "short": "item 9", "text": "Thoughts that you would be better off dead or of hurting yourself in some way", "loinc": "44260-8", "safety": true }
+        { "id": "phq9-9", "n": 9, "short": "thoughts of being better off dead or of self-harm", "text": "Thoughts that you would be better off dead or of hurting yourself in some way", "loinc": "44260-8", "safety": true }
       ]
     },
     {

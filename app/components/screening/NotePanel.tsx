@@ -66,7 +66,7 @@ export function NotePanel({ id, note, run, signed, canWrite, blockers, warnings,
       {signed || !canWrite ? (
         <div className="rounded-[4px] bg-cream p-5 leading-relaxed whitespace-pre-wrap">{note.text}</div>
       ) : (
-        <Textarea aria-label="Note" rows={Math.min(24, text.split("\n").reduce((n, l) => n + Math.ceil((l.length + 1) / 115), 2))} value={text} onChange={(e) => setText(e.target.value)} />
+        <Textarea aria-label="Note" rows={Math.min(24, text.split("\n").reduce((n, l) => n + Math.ceil((l.length + 1) / 130), 1))} value={text} onChange={(e) => setText(e.target.value)} />
       )}
       {signed ? (
         <p className="font-medium">

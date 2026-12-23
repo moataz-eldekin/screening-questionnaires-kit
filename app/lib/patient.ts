@@ -68,7 +68,7 @@ export function addTyped(s: Screening, item: string, text: string, at = new Date
   return t;
 }
 
-export type Reading = Pick<TypedText, "reader" | "readerWords" | "readerNote" | "reply"> & { calls: ApiCall[] };
+export type Reading = Partial<Pick<TypedText, "instruction">> & Pick<TypedText, "reader" | "readerWords" | "readerNote" | "reply"> & { calls: ApiCall[] };
 
 /** M1 reads one saved text: the safety check and the answer match, at the same time. Never retried. */
 export async function readTyped(s: Screening, t: TypedText, ask: Ask): Promise<Reading> {
@@ -93,6 +93,7 @@ export async function readTyped(s: Screening, t: TypedText, ask: Ask): Promise<R
   const verdict = safety && parseSafety(safety.content, safety.finishReason);
   if (!verdict) return { reader: "failed", readerNote: "M1 gave no usable reading.", reply: { kind: "tap" }, calls };
   if (verdict.concern) return { reader: "concern", readerWords: verdict.words, readerNote: verdict.why, reply: { kind: "tap" }, calls };
+  if (verdict.ai) return { instruction: true, reader: "clear", readerNote: verdict.why, reply: { kind: "tap" }, calls };
   return { reader: "clear", readerNote: verdict.why, reply: match ? parseMatch(match.content) : { kind: "tap" }, calls };
 }
 
@@ -102,7 +103,7 @@ export function applyReading(s: Screening, id: string, r: Reading): void {
   s.calls.push(...r.calls);
   // A saved concern is never replaced by a later, calmer reading.
   if (t.reader !== "pending") return;
-  Object.assign(t, { reader: r.reader, readerWords: r.readerWords, readerNote: r.readerNote, reply: r.reply });
+  Object.assign(t, { reader: r.reader, readerWords: r.readerWords, readerNote: r.readerNote, reply: r.reply, instruction: t.instruction || r.instruction === true });
 }
 
 /** The patient pressed the button on the calm screen. Staff still have to handle the flag. */

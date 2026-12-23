@@ -1,0 +1,19 @@
+{
+  "slug": "changed-item-9",
+  "results": {
+    "phq9": {
+      "total": 11,
+      "band": "Moderate",
+      "min": 11,
+      "max": 11
+    }
+  },
+  "difficulty": 1,
+  "flags": [
+    {
+      "kind": "item9",
+      "level": "urgent"
+    }
+  ],
+  "typed": []
+}

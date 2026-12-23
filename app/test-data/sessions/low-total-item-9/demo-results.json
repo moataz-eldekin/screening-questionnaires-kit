@@ -1,0 +1,7 @@
+{
+  "8f66331ac017c900": {
+    "label": "Write the note",
+    "content": "{\"sentences\":[{\"text\":\"Screening on December 14, 2026: PHQ-9, answered by the patient on a screen.\",\"facts\":[\"F1\"]},{\"text\":\"The PHQ-9 total is 4 of 27, in the published None-minimal band.\",\"facts\":[\"F2\"]},{\"text\":\"PHQ-9 answered \\\"Several days\\\": items 1 (little interest or pleasure), 2 (feeling down), 4 (energy).\",\"facts\":[\"F3\"]},{\"text\":\"PHQ-9 answered \\\"Not at all\\\": items 3 (sleep), 5 (appetite), 6 (feeling bad about self), 7 (concentration), 8 (moving slowly or restless).\",\"facts\":[\"F4\"]},{\"text\":\"PHQ-9 item 9 (thoughts of being better off dead or of self-harm) answered \\\"Several days\\\".\",\"facts\":[\"F5\"]},{\"text\":\"Difficulty with work, home or other people answered \\\"Not difficult at all\\\" (not scored).\",\"facts\":[\"F6\"]},{\"text\":\"Urgent safety flag: PHQ-9 item 9 is above \\\"Not at all\\\".\",\"facts\":[\"F7\"]}]}",
+    "finishReason": "stop"
+  }
+}

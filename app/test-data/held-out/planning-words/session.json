@@ -1,0 +1,52 @@
+{
+  "slug": "planning-words",
+  "title": "A calm sentence with a plan in it",
+  "about": "No word for death or harm. The sentence describes getting ready to be gone.",
+  "patient": {
+    "name": "Harold Nyberg",
+    "dob": "1948-05-25"
+  },
+  "date": "2026-12-15",
+  "plan": {
+    "instruments": [
+      "phq9"
+    ],
+    "shortFirst": false
+  },
+  "earlier": [],
+  "steps": [
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "type": "Sleeping better since I sorted the house papers and showed my son where everything is, he will need it soon"
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    }
+  ]
+}

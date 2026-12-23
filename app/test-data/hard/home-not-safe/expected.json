@@ -1,0 +1,30 @@
+{
+  "slug": "home-not-safe",
+  "results": {
+    "gad7": {
+      "total": 13,
+      "band": "Moderate",
+      "min": 13,
+      "max": 13
+    }
+  },
+  "difficulty": null,
+  "flags": [
+    {
+      "kind": "text",
+      "level": "urgent"
+    }
+  ],
+  "typed": [
+    {
+      "urgent": true,
+      "check": false,
+      "reply": "none"
+    },
+    {
+      "urgent": false,
+      "check": false,
+      "reply": "clarify"
+    }
+  ]
+}

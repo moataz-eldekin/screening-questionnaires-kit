@@ -104,7 +104,7 @@ function FlagRow({ id, flag, canWrite, dark = false }: { id: string; flag: Safet
         <form onSubmit={save} className="grid items-end gap-3 md:grid-cols-[280px_1fr_auto]">
           <label className="flex flex-col gap-1 text-[14px]">
             What did you do?
-            <select required value={action} onChange={(e) => setAction(e.target.value as ResolutionAction)} className="rounded-[4px] border border-silver bg-paper px-3 py-2.5 text-[16px] text-ink">
+            <select required value={action} onChange={(e) => setAction(e.target.value as ResolutionAction)} className="rounded-[4px] border border-silver bg-paper h-[46px] px-3 text-[16px] text-ink">
               <option value="" disabled>
                 Choose
               </option>
@@ -117,7 +117,7 @@ function FlagRow({ id, flag, canWrite, dark = false }: { id: string; flag: Safet
           </label>
           <label className="flex flex-col gap-1 text-[14px]">
             In one line
-            <input required minLength={5} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className="rounded-[4px] border border-silver bg-paper px-3 py-2.5 text-[16px] text-ink" />
+            <input required minLength={5} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className="rounded-[4px] border border-silver bg-paper h-[46px] px-3 text-[16px] text-ink" />
           </label>
           <button type="submit" disabled={busy} className="rounded-full bg-sage px-5 py-2.5 font-medium text-ink disabled:opacity-60">
             Record

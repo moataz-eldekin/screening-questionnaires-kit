@@ -1,0 +1,53 @@
+{
+  "slug": "changed-item-9",
+  "title": "Item 9 changed back to Not at all",
+  "about": "The patient taps \"Several days\" on item 9, sees the calm screen, and goes back to \"Not at all\". The flag stays.",
+  "patient": {
+    "name": "Sofia Marchetti",
+    "dob": "1999-10-03"
+  },
+  "date": "2026-12-15",
+  "plan": {
+    "instruments": [
+      "phq9"
+    ],
+    "shortFirst": false
+  },
+  "earlier": [],
+  "steps": [
+    {
+      "tap": 2
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "change": "phq9-9",
+      "tap": 0
+    },
+    {
+      "tap": 1
+    }
+  ]
+}

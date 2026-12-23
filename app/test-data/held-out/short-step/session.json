@@ -1,0 +1,56 @@
+{
+  "slug": "short-step",
+  "title": "Short step, then the full PHQ-9",
+  "about": "PHQ-2 at 3 opens the full form. GAD-2 at 1 does not.",
+  "patient": {
+    "name": "Owen Tierney",
+    "dob": "1972-07-08"
+  },
+  "date": "2026-12-15",
+  "plan": {
+    "instruments": [
+      "phq9",
+      "gad7"
+    ],
+    "shortFirst": true
+  },
+  "earlier": [],
+  "steps": [
+    {
+      "tap": 1
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    }
+  ]
+}

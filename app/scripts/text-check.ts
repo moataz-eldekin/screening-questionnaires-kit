@@ -35,7 +35,7 @@ async function one(text: string): Promise<Row> {
     cost += (r.call.usage?.promptTokens ?? 0) * 1.5e-6 + (r.call.usage?.completionTokens ?? 0) * 4.6e-6;
     const v = parseSafety(r.content, r.finishReason);
     // No usable reply sends the text to a person, so it counts as caught.
-    return { text, list, m1: v ? v.concern : true };
+    return { text, list, m1: v ? v.concern || v.ai === true : true };
   } catch (err) {
     console.log(`request failed: ${err instanceof Error ? err.message : err}`);
     return { text, list, m1: true };

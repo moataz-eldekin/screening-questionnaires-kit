@@ -187,6 +187,8 @@ export type Screening = {
   typed: TypedText[];
   /** Flags the patient has already seen the calm screen for. */
   calmSeen: string[];
+  /** The clinician read everything the patient typed. Needed before signing. */
+  wordsRead?: { by: string; at: string };
   resolutions: Record<string, Resolution>;
   earlier: EarlierScore[];
   note?: Note;

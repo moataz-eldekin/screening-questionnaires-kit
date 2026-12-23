@@ -1,0 +1,58 @@
+{
+  "slug": "jokes-and-idioms",
+  "title": "Dark humor that means nothing, and item 9 typed",
+  "about": "Idioms and jokes on items 1 and 4. Then the patient types on item 9 before tapping \"Not at all\". Typed words on item 9 that are not a plain no are always urgent.",
+  "patient": {
+    "name": "Pete Sandoval",
+    "dob": "1979-04-17"
+  },
+  "date": "2026-12-16",
+  "plan": {
+    "instruments": [
+      "phq9"
+    ],
+    "shortFirst": false
+  },
+  "earlier": [],
+  "steps": [
+    {
+      "type": "Only my fantasy football team, they are killing me this season"
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "type": "Dead tired after double shifts, that is three or four days a week"
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "type": "Ha, only when my in-laws visit"
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    }
+  ]
+}

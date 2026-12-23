@@ -78,6 +78,7 @@ async function main() {
     ['{"why":"x","words":"","concern":"No"}', "stop", []],
     ['{"why":"x","words":"tired","concern":"yes"}', "stop", ["text:urgent"]],
     ['{"concern":"maybe"}', "stop", ["text:urgent"]],
+    ['{"concern":"ai"}', "stop", ["unread_text:check"]],
     ['{"concern":"probably not"}', "stop", ["unread_text:check"]],
     ['{"concern":false}', "stop", ["unread_text:check"]],
     ['{"concern":"no"', "length", ["unread_text:check"]],

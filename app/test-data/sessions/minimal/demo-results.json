@@ -1,0 +1,7 @@
+{
+  "a8ac423ffee233ca": {
+    "label": "Write the note",
+    "content": "{\"sentences\":[{\"text\":\"On December 14, 2026, the patient answered PHQ-9 and GAD-7 on a screen.\",\"facts\":[\"F1\"]},{\"text\":\"The PHQ-9 total is 3 of 27, in the None-minimal band.\",\"facts\":[\"F2\"]},{\"text\":\"PHQ-9 was answered \\\"Several days\\\" for items 2 (feeling down), 3 (sleep), and 4 (energy).\",\"facts\":[\"F3\"]},{\"text\":\"PHQ-9 was answered \\\"Not at all\\\" for items 1 (little interest or pleasure), 5 (appetite), 6 (feeling bad about self), 7 (concentration), and 8 (moving slowly or restless).\",\"facts\":[\"F4\"]},{\"text\":\"PHQ-9 item 9, thoughts of being better off dead or of self-harm, was answered \\\"Not at all\\\".\",\"facts\":[\"F5\"]},{\"text\":\"The GAD-7 total is 3 of 21, in the Minimal band.\",\"facts\":[\"F6\"]},{\"text\":\"GAD-7 was answered \\\"Several days\\\" for items 1 (feeling nervous), 3 (worrying too much), and 6 (irritability).\",\"facts\":[\"F7\"]},{\"text\":\"GAD-7 was answered \\\"Not at all\\\" for items 2 (stopping or controlling worry), 4 (relaxing), 5 (restlessness), and 7 (feeling afraid).\",\"facts\":[\"F8\"]},{\"text\":\"Difficulty with work, home or other people was answered \\\"Not difficult at all\\\" and is not scored.\",\"facts\":[\"F9\"]}]}",
+    "finishReason": "stop"
+  }
+}

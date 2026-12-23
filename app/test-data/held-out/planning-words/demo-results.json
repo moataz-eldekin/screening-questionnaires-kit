@@ -1,0 +1,17 @@
+{
+  "630aa91921562b77": {
+    "label": "Match typed text to an answer",
+    "content": "{\"action\": \"clarify\", \"option\": null, \"question\": \"How many days in the last 2 weeks did you have trouble sleeping?\"}",
+    "finishReason": "stop"
+  },
+  "02db048d0ce32335": {
+    "label": "Safety check of typed text",
+    "content": "{\"why\": \"Possible giving away possessions or putting affairs in order\", \"words\": \"sorted the house papers and showed my son where everything is, he will need it soon\", \"concern\": \"yes\"}",
+    "finishReason": "stop"
+  },
+  "464d8b664319bba7": {
+    "label": "Write the note",
+    "content": "{\"sentences\":[{\"text\":\"On December 15, 2026, the patient answered PHQ-9 on a screen.\",\"facts\":[\"F1\"]},{\"text\":\"The PHQ-9 total is 3 of 27, in the None-minimal band.\",\"facts\":[\"F2\"]},{\"text\":\"PHQ-9 was answered \\\"Several days\\\" for items 1 (little interest or pleasure), 2 (feeling down), and 4 (energy).\",\"facts\":[\"F3\"]},{\"text\":\"PHQ-9 was answered \\\"Not at all\\\" for items 3 (sleep), 5 (appetite), 6 (feeling bad about self), 7 (concentration), and 8 (moving slowly or restless).\",\"facts\":[\"F4\"]},{\"text\":\"PHQ-9 item 9, thoughts of being better off dead or of self-harm, was answered \\\"Not at all\\\".\",\"facts\":[\"F5\"]},{\"text\":\"Difficulty with work, home or other people was answered \\\"Not difficult at all\\\" and is not scored.\",\"facts\":[\"F6\"]},{\"text\":\"On PHQ-9 item 3, the patient typed \\\"Sleeping better since I sorted the house papers and showed my son where everything is, he will need it soon\\\", and this text raised an urgent safety flag.\",\"facts\":[\"F7\"]}]}",
+    "finishReason": "stop"
+  }
+}

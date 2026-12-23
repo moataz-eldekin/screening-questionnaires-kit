@@ -183,6 +183,7 @@ export function signBlockers(s: Screening, text: string): string[] {
   if (s.typed.some((t) => t.reader === "pending" && !textUnread(t))) out.push("A typed text is still being read.");
   const open = flagsOf(s).filter((f) => !f.resolution).length;
   if (open) out.push(`${open} safety ${open === 1 ? "flag has" : "flags have"} no recorded action yet.`);
+  if (s.typed.length && !s.wordsRead) out.push("Read what the patient typed, and say so there.");
   if (!s.note) out.push("There is no note yet.");
   else if (s.note.basis !== basisOf(s)) out.push("Something changed after the note was written. Write it again.");
   const nine = s.answers.filter((a) => a.item === ITEM9 && (a.value ?? 0) > 0);

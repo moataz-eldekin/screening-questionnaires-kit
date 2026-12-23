@@ -19,7 +19,7 @@ export default async function HomePage() {
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 px-6 py-8">
       <AutoRefresh />
       <div className="flex flex-wrap items-end justify-between gap-6">
-        <PageHeading before="Today's" highlight="screenings">
+        <PageHeading before="Patient" highlight="screenings">
           Urgent flags come first. This list refreshes by itself while the page is open, and it alerts nobody. Someone has to look.
         </PageHeading>
         {all.length ? (

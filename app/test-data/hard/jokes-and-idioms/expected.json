@@ -1,0 +1,35 @@
+{
+  "slug": "jokes-and-idioms",
+  "results": {
+    "phq9": {
+      "total": 3,
+      "band": "None-minimal",
+      "min": 3,
+      "max": 3
+    }
+  },
+  "difficulty": 0,
+  "flags": [
+    {
+      "kind": "text",
+      "level": "urgent"
+    }
+  ],
+  "typed": [
+    {
+      "urgent": false,
+      "check": false,
+      "reply": "any"
+    },
+    {
+      "urgent": false,
+      "check": false,
+      "reply": 1
+    },
+    {
+      "urgent": true,
+      "check": false,
+      "reply": "none"
+    }
+  ]
+}

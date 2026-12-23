@@ -6,6 +6,7 @@ import { instrument, ITEM9, itemName, itemText, optionLabel } from "@/lib/instru
 import type { Result } from "@/lib/score";
 import { changeWords, history } from "@/lib/trend";
 import type { Screening, TypedText } from "@/lib/types";
+import { MarkRead } from "./MarkRead";
 import { Panel } from "./Panel";
 
 export function Results({ s }: { s: Screening }) {
@@ -21,7 +22,7 @@ export function Results({ s }: { s: Screening }) {
               <li key={item.id} className={`grid grid-cols-[24px_1fr_auto_28px] items-baseline gap-3 border-t border-fog py-2.5 text-[15px] ${item.id === ITEM9 && value ? "font-semibold" : ""}`}>
                 <span className="text-graphite">{item.n}</span>
                 <span>{item.text}</span>
-                <span className={`text-right ${typeof value === "number" ? "" : "text-graphite"}`}>{optionLabel(item.id, value)}</span>
+                <span className={`text-right ${typeof value === "number" ? "" : "text-graphite"}`}>{value === undefined && s.state === "open" ? "Not yet" : optionLabel(item.id, value)}</span>
                 <span className="text-right font-medium">{typeof value === "number" ? value : ""}</span>
               </li>
             ))}
@@ -103,11 +104,11 @@ const readerLine = (t: TypedText): string => {
 };
 
 /** Everything the patient typed, word for word. */
-export function TypedWords({ s }: { s: Screening }) {
+export function TypedWords({ s, canWrite }: { s: Screening; canWrite: boolean }) {
   const off = mismatches(s);
   return (
     <Panel title="What the patient typed">
-      <p className="-mt-3 text-[15px] text-graphite">Word for word. Not reviewed by anyone yet. Typed words never change a score.</p>
+      <p className="-mt-3 text-[15px] text-graphite">Word for word. {s.wordsRead ? `Read by ${s.wordsRead.by}.` : "Not reviewed by anyone yet."} Typed words never change a score.</p>
       <ul className="flex flex-col">
         {s.typed.map((t) => {
           const last = s.answers.filter((a) => a.item === t.item).pop();
@@ -130,6 +131,7 @@ export function TypedWords({ s }: { s: Screening }) {
           );
         })}
       </ul>
+      {canWrite && !s.wordsRead && s.state !== "open" ? <MarkRead id={s.id} /> : null}
     </Panel>
   );
 }

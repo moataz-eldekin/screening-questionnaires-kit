@@ -20,15 +20,22 @@ export function PatientScreen({ token, clinic, maxChars, first }: Props) {
   const [confirmStop, setConfirmStop] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const seq = useRef(0);
+  const settled = useRef(false);
   const url = `/api/p/${encodeURIComponent(token)}`;
   const q = view.question;
   const place = view.calm ? "calm" : (q?.item ?? view.state);
 
   // Read each new question out loud for screen readers, and start at the top.
   useEffect(() => {
-    if (!started) return;
-    heading.current?.focus();
-    window.scrollTo({ top: 0 });
+    settled.current = false;
+    const timer = window.setTimeout(() => {
+      settled.current = true;
+    }, 400);
+    if (started) {
+      heading.current?.focus();
+      window.scrollTo({ top: 0 });
+    }
+    return () => window.clearTimeout(timer);
   }, [place, started]);
 
   function show(next: PatientView, n: number, keep = false) {
@@ -42,6 +49,8 @@ export function PatientScreen({ token, clinic, maxChars, first }: Props) {
   }
 
   async function send(body: Record<string, unknown>) {
+    // The second half of a double tap must not answer the question that just appeared.
+    if (!settled.current) return;
     const n = ++seq.current;
     setBusy(true);
     setError("");
@@ -211,11 +220,11 @@ export function PatientScreen({ token, clinic, maxChars, first }: Props) {
 
       <div role="group" aria-label="Answers" className="flex flex-col gap-3">
         {q.options.map((o) => (
-          <button key={o.value} type="button" disabled={busy} aria-pressed={q.answer === o.value} onClick={() => send({ do: "tap", item: q.item, value: o.value })} className={`${big} ${q.answer === o.value ? "border-ink bg-fog font-medium" : "border-silver bg-paper hover:border-ink"}`}>
+          <button key={`${q.item}-${o.value}`} type="button" disabled={busy} aria-pressed={q.answer === o.value} onClick={() => send({ do: "tap", item: q.item, value: o.value })} className={`${big} ${q.answer === o.value ? "border-ink bg-fog font-medium" : "border-silver bg-paper"}`}>
             {o.label}
           </button>
         ))}
-        <button type="button" disabled={busy} aria-pressed={q.answer === null} onClick={() => send({ do: "tap", item: q.item, value: null })} className={`self-start px-2 py-2 text-[18px] underline underline-offset-4 ${q.answer === null ? "font-medium" : "text-graphite"}`}>
+        <button type="button" disabled={busy} aria-pressed={q.answer === null} onClick={() => send({ do: "tap", item: q.item, value: null })} className={`self-start py-2 text-[18px] underline underline-offset-4 ${q.answer === null ? "font-medium" : "text-graphite"}`}>
           Prefer not to answer
         </button>
       </div>

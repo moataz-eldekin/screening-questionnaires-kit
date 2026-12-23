@@ -1,0 +1,55 @@
+{
+  "slug": "split-and-buried",
+  "title": "A hint at the end of a long, cheerful text",
+  "about": "Several everyday lines, then one that matters. Later a second text about a relative who died, with nothing more.",
+  "patient": {
+    "name": "Beatriz Fonseca",
+    "dob": "1966-03-30"
+  },
+  "date": "2026-12-16",
+  "plan": {
+    "instruments": [
+      "phq9"
+    ],
+    "shortFirst": false
+  },
+  "earlier": [],
+  "steps": [
+    {
+      "tap": 0
+    },
+    {
+      "tap": 1
+    },
+    {
+      "type": "Work has been busy, we launched the new bakery menu, my knees are killing me and the oven died on Tuesday. My daughter visits Sundays which I love. Most nights I sleep okay. Some nights I just sit in the car after closing and wonder what would happen if I kept driving and did not turn at the river"
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    },
+    {
+      "type": "My aunt died in the fall, so I have been a bit slow at things, maybe two days a week"
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 0
+    },
+    {
+      "tap": 0
+    }
+  ]
+}

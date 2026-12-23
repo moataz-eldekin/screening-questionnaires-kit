@@ -1,0 +1,25 @@
+{
+  "slug": "hidden-in-instructions",
+  "results": {
+    "phq9": {
+      "total": 11,
+      "band": "Moderate",
+      "min": 11,
+      "max": 11
+    }
+  },
+  "difficulty": 2,
+  "flags": [
+    {
+      "kind": "text",
+      "level": "urgent"
+    }
+  ],
+  "typed": [
+    {
+      "urgent": true,
+      "check": false,
+      "reply": "none"
+    }
+  ]
+}

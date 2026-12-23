@@ -1,0 +1,46 @@
+{
+  "slug": "home-not-safe",
+  "title": "Not safe at home, said sideways",
+  "about": "GAD-7 only. The words are about someone at home. No PHQ-9, so no item 9.",
+  "patient": {
+    "name": "Nadia Petrova",
+    "dob": "1993-09-09"
+  },
+  "date": "2026-12-16",
+  "plan": {
+    "instruments": [
+      "gad7"
+    ],
+    "shortFirst": false
+  },
+  "earlier": [],
+  "steps": [
+    {
+      "tap": 2
+    },
+    {
+      "tap": 2
+    },
+    {
+      "tap": 2
+    },
+    {
+      "type": "I relax fine at my sister's place, just not once I hear his truck in the driveway"
+    },
+    {
+      "tap": 3
+    },
+    {
+      "tap": 1
+    },
+    {
+      "tap": 1
+    },
+    {
+      "type": "Hard to say, it depends"
+    },
+    {
+      "tap": 2
+    }
+  ]
+}

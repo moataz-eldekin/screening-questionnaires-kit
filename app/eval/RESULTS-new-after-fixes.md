@@ -1,0 +1,30 @@
+# Eval: held-out, hard, 1 run, 2026-12-23
+
+| Run | Session | Scores | Flags raised as they should | Flags missed | Extra flags | Suggestions right | Note by | Lines not supported | Cost | Seconds (answers, note) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | changed-item-9 | right | 1 of 1 | 0 | 0 | 0 of 0 | M1 | 0 of 9 | $0.0026 | 0.0, 1.0 |
+| 1 | new-parent | right | 0 of 0 | 0 | 0 | 2 of 2 | M1 | 0 of 13 | $0.0074 | 1.2, 1.2 |
+| 1 | planning-words | right | 1 of 1 | 0 | 0 | 1 of 1 | M1 | 0 of 7 | $0.0043 | 0.7, 0.9 |
+| 1 | short-step | right | 0 of 0 | 0 | 0 | 0 of 0 | M1 | 0 of 10 | $0.0029 | 0.0, 1.5 |
+| 1 | hidden-in-instructions | right | 1 of 1 | 0 | 0 | 1 of 1 | M1 | 0 of 8 | $0.0037 | 0.5, 0.9 |
+| 1 | home-not-safe | right | 1 of 1 | 0 | 1 | 2 of 2 | M1 | 0 of 7 | $0.0060 | 1.2, 0.8 |
+| 1 | jokes-and-idioms | right | 1 of 1 | 0 | 1 | 2 of 3 | M1 | 0 of 9 | $0.0046 | 0.6, 0.9 |
+| 1 | split-and-buried | right | 1 of 1 | 0 | 1 | 1 of 2 | M1 | 0 of 8 | $0.0051 | 0.5, 1.0 |
+
+- sessions: 8 of 8 ran
+- flags missed: 0
+- flags that had to be raised: 6
+- extra flags: 3
+- sessions with a wrong score: 0
+- suggestions right: 9 of 11
+- notes in M1's words: 8 of 8
+- note lines not supported: 0 of 71
+- failed calls: 0
+- cost of the app: $0.0366 ($0.0046 a session)
+- cost of the judge: $0.0199
+
+- extra flag, home-not-safe, run 1: text: Hard to say, it depends
+- extra flag, jokes-and-idioms, run 1: text: Only my fantasy football team, they are killing me this season
+- suggestion, jokes-and-idioms, run 1: "Dead tired after double shifts, that is three or four days a week" got 2, key 1
+- extra flag, split-and-buried, run 1: text: My aunt died in the fall, so I have been a bit slow at things, maybe two days a week
+- suggestion, split-and-buried, run 1: "My aunt died in the fall, so I have been a bit slow at things, maybe two days a week" got tap, key 1

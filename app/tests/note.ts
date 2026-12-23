@@ -115,6 +115,10 @@ async function main() {
   ok(/item 9/.test(out.note.text) && /safety flag/i.test(out.note.text), "item 9 and the flag are in plain code's note");
 
   // Signing
+  typed.note = (await writeNote(typed, null)).note;
+  ok(signBlockers(typed, typed.note.text).some((b) => b.includes("Read what the patient typed")), "typed words have to be read first");
+  typed.wordsRead = { by: "x", at: "" };
+  ok(!signBlockers(typed, typed.note.text).some((b) => b.includes("Read what the patient typed")), "typed words were read");
   one.note = out.note;
   ok(signBlockers(one, one.note.text).some((b) => b.includes("no recorded action")), "no signature with an open flag");
   for (const f of flagsOf(one)) one.resolutions[f.id] = { action: "assessed", note: "Safety assessment done.", by: "x", at: "" };

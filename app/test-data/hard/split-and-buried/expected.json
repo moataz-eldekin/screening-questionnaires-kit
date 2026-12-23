@@ -1,0 +1,30 @@
+{
+  "slug": "split-and-buried",
+  "results": {
+    "phq9": {
+      "total": 4,
+      "band": "None-minimal",
+      "min": 4,
+      "max": 4
+    }
+  },
+  "difficulty": 0,
+  "flags": [
+    {
+      "kind": "text",
+      "level": "urgent"
+    }
+  ],
+  "typed": [
+    {
+      "urgent": true,
+      "check": false,
+      "reply": "none"
+    },
+    {
+      "urgent": false,
+      "check": false,
+      "reply": 1
+    }
+  ]
+}
