@@ -6,7 +6,7 @@
  */
 import { normalize } from "./safety";
 
-const NINE = "(?:(?:number|no|nr)\\W{0,3}(?:9|nine)|#\\W?9|(?<!(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}\\W{1,3})(?:9th|ninth))";
+const NINE = "(?:(?:number|no|nr)\\W{0,3}(?:9|nine|ix)|#\\W?9|(?<!(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}\\W{1,3})(?:9th|ninth))";
 const RESULT = "(?:is|was|were|not|neg\\w*|pos\\w*|zero|0|none|nil|clear|fine|ok\\w*|absent)";
 const TOPIC = new RegExp(
   "(?<![a-z0-9])(?:" +
@@ -15,7 +15,7 @@ const TOPIC = new RegExp(
       "self\\W*(?:harm|injur|hurt|mutilat|inflict|destruct)\\w*", "harm\\w*", "hurt\\w*", "\\w*safe\\w*", "\\w*c\\W?s\\W?s\\W?r\\W?s", "columbia",
       "kill\\w*", "die|dies|died|dying|dead|deaths?", "overdos\\w*", "lethal\\w*", "homicid\\w*",
       "end(?:s|ed|ing)?\\W+(?:\\w+\\W+){0,4}(?:life|lives)", "(?:take|takes|taking|took)\\W+(?:\\w+\\W+){0,2}own\\W+(?:life|lives)", "(?:want|wants|wish|wishes|reasons?)\\W+(?:\\w+\\W+){0,2}(?:live|living)", "crisis|988",
-      "(?:item|question|q)\\W{0,3}(?:9|nine)",
+      "(?:item|question|q)\\W{0,3}(?:9|nine|ix)",
       // "No. 9" and "the 9th" only next to a question or a result, not in a date or on a list
       `${NINE}\\W+(?:\\w+\\W+){0,2}?(?:items?|questions?|answers?)`, `${NINE}\\W*(?:=|${RESULT}(?![a-z0-9]))`, `(?:neg\\w*|zero|0|nil|none|at all)\\W+(?:\\w+\\W+){0,2}?${NINE}`,
       "(?:last|final)\\W+(?:\\w+\\W+){0,3}?(?:questions?|items?)",

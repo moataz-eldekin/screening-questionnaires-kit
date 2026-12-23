@@ -37,9 +37,7 @@ class Case:
 
     def __init__(self, browser, staff):
         self.staff = staff
-        self.id = staff.post(A.base + "/api/screenings", data={"name": "Browser Test", "dob": "1980-01-01", "instruments": ["phq9"], "shortFirst": False, "earlier": []}).json()["id"]
-        page = staff.get(f"{A.base}/screenings/{self.id}").text()
-        self.path = "/p/" + re.search(r"/p/([A-Za-z0-9%._-]+)", page)[1]
+        self.id, self.path = self.start(staff)
         self.context = browser.new_context(viewport={"width": 390, "height": 844})
         self.page = self.context.new_page()
         self.page.set_default_timeout(8000)
@@ -53,6 +51,12 @@ class Case:
         self.question(1)
         self.tap("Several days")
         self.question(2)
+
+    @staticmethod
+    def start(staff):
+        """A new screening: its id and its patient address."""
+        id = staff.post(A.base + "/api/screenings", data={"name": "Browser Test", "dob": "1980-01-01", "instruments": ["phq9"], "shortFirst": False, "earlier": []}).json()["id"]
+        return id, "/p/" + re.search(r"/p/([A-Za-z0-9%._-]+)", staff.get(f"{A.base}/screenings/{id}").text())[1]
 
     # Every request goes through here. A rule for one kind of request can hold, change or fail it.
     def route(self, route):
@@ -85,8 +89,11 @@ class Case:
         self.page.evaluate("() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Send again')?.click()")
 
     def stored(self):
-        """What this tab still keeps for a reload."""
-        return self.page.evaluate("() => JSON.stringify(sessionStorage)")
+        """The unsaved words this tab still keeps."""
+        return self.page.evaluate("() => JSON.stringify(Object.entries(sessionStorage).filter(([k]) => k !== 'last-address'))")
+
+    def nothing_stored(self):
+        self.page.wait_for_function("() => Object.keys(sessionStorage).every((k) => k === 'last-address')")
 
     def reopen(self):
         self.page.goto(A.base + self.path)
@@ -455,7 +462,7 @@ def reload_with_words(c):
     c.reopen()
     c.wait_texts([(KEY, False)])
     assert c.page.input_value("#own-words") == KEY, "the words are back in the box"
-    c.page.wait_for_function("() => sessionStorage.length === 0")
+    c.nothing_stored()
     # The same after Send.
     c.rules = {"draft": fail, "type": fail}
     c.page.fill("#own-words", "and the shed")
@@ -465,7 +472,7 @@ def reload_with_words(c):
     c.rules = {}
     c.reopen()
     c.wait_texts([(KEY, False), ("and the shed", True)])
-    c.page.wait_for_function("() => sessionStorage.length === 0")
+    c.nothing_stored()
 
 
 def closed_while_typing(c):
@@ -474,7 +481,7 @@ def closed_while_typing(c):
     c.staff.post(f"{A.base}/api/screenings/{c.id}/stop", data={})
     c.sees("The questions have ended")
     assert c.texts() == [(KEY, False)]
-    assert c.page.evaluate("() => sessionStorage.length") == 0
+    c.nothing_stored()
 
 
 def closed_before_tap(c):
@@ -500,9 +507,94 @@ def closed_not_saved(c):
     c.sees("The questions have ended")
     c.sees(NOT_SENT)
     assert c.page.is_visible(f"blockquote:has-text('{KEY}')")
+    assert KEY in c.stored(), "not saved yet, so this tab still keeps the words"
+    c.page.goto("about:blank")
+    c.reopen()
+    c.sees("The questions have ended")
+    c.sees(NOT_SENT)
+    assert KEY in c.stored() and c.texts() == [("tired", True)]
     c.rules = {}
     c.again()
     c.wait_texts([("tired", True), (KEY, False)])
+    c.nothing_stored()
+
+
+def next_patient(c, fail):
+    """The next patient's address, in the same tab. `fail`: nothing gets through to the first address."""
+    path = Case.start(c.staff)[1]
+
+    def rule(route):
+        if fail["on"] and c.path.split("/p/")[1] in route.request.url:
+            route.abort()
+        else:
+            route.continue_()
+
+    c.rules = {"draft": rule, "type": rule}
+    return path
+
+
+def clean(c):
+    """The page shows nothing of what the first patient typed."""
+    c.page.wait_for_timeout(400)
+    page = c.page.inner_text("body")
+    assert "Question 2 of" in page or "A few questions" in page
+    assert KEY not in c.page.content(), "words of another patient in the page"
+    assert NOT_SENT not in page, "a message about another patient's words"
+    assert not c.page.is_visible("#own-words"), "the box is closed"
+
+
+def shared_tablet(c):
+    """Unsaved words of one patient, and the next patient's address opens in the same tab."""
+    fail = {"on": True}
+    path = next_patient(c, fail)
+    c.type("tired")
+    c.send()
+    c.sees(NOT_SENT)
+    c.page.fill("#own-words", KEY)
+    c.page.goto(A.base + path)
+    c.sees("A few questions")
+    clean(c)
+    assert c.texts() == [] and KEY in c.stored(), "kept until saved"
+    fail["on"] = False
+    c.wait_texts([("tired", True), (KEY, False)], seconds=12)
+    c.nothing_stored()
+    clean(c)
+
+
+def shared_tablet_back(c):
+    """The same, and somebody presses Back in the browser while nothing gets through."""
+    fail = {"on": True}
+    path = next_patient(c, fail)
+    c.type(KEY)
+    c.page.goto(A.base + path)
+    c.sees("A few questions")
+    c.page.wait_for_timeout(300)
+    c.page.go_back()
+    c.question(2)
+    clean(c)
+    assert c.texts() == [] and KEY in c.stored()
+    c.page.reload()
+    c.question(2)
+    clean(c)
+    fail["on"] = False
+    c.wait_texts([(KEY, False)], seconds=12)
+    c.nothing_stored()
+
+
+def shared_tablet_kept_page(c):
+    """Back to a page that the browser kept in memory, with the words still in its box."""
+    fail = {"on": True}
+    next_patient(c, fail)
+    c.type(KEY)
+    c.page.wait_for_timeout(100)
+    with c.page.expect_navigation():
+        c.page.evaluate("() => { sessionStorage.setItem('last-address', 'another'); window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); }")
+    c.question(2)
+    clean(c)
+    assert c.texts() == [] and KEY in c.stored()
+    fail["on"] = False
+    c.wait_texts([(KEY, False)], seconds=12)
+    c.nothing_stored()
 
 
 def question_shown(c):
@@ -540,7 +632,7 @@ def leave_page(c):
     c.wait_texts([(text, False)])
 
 
-TESTS = [back, change_while_saving, change_while_reading, tap_before_send, tap_before_reply, notice_before_tap_reply, stop_with_words, continue_with_words, stop_here_with_words, late_calm_false, alarm_after_continue, m1_down, failed_send, lost_reply, abandoned_box, offline_draft, failed_draft_then_close, failed_draft_tries_again, reload_with_words, closed_while_typing, closed_before_tap, closed_not_saved, question_shown, close_tab, leave_page]
+TESTS = [back, change_while_saving, change_while_reading, tap_before_send, tap_before_reply, notice_before_tap_reply, stop_with_words, continue_with_words, stop_here_with_words, late_calm_false, alarm_after_continue, m1_down, failed_send, lost_reply, abandoned_box, offline_draft, failed_draft_then_close, failed_draft_tries_again, reload_with_words, closed_while_typing, closed_before_tap, closed_not_saved, shared_tablet, shared_tablet_back, shared_tablet_kept_page, question_shown, close_tab, leave_page]
 
 
 def main():

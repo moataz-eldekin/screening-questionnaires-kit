@@ -1,10 +1,17 @@
 /** Small helpers shared by the route handlers. */
 import { NextResponse } from "next/server";
+import { Refused } from "./refused";
 import type { ProviderInput } from "./store";
 import type { AppError, Credential } from "./types";
 
 export function errorResponse(error: AppError, status = 400): NextResponse {
   return NextResponse.json({ error }, { status });
+}
+
+/** The reply for a change that a store callback refused. Any other error goes on. */
+export function refusal(err: unknown): NextResponse {
+  if (err instanceof Refused) return errorResponse(err.error, err.status);
+  throw err;
 }
 
 export async function readJsonBody(request: Request): Promise<Record<string, unknown> | null> {

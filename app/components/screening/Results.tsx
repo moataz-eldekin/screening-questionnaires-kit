@@ -156,7 +156,7 @@ export function TypedWords({ s, canWrite }: { s: Screening; canWrite: boolean })
           );
         })}
       </ul>
-      {canWrite && s.state !== "open" && s.typed.some((t) => !textReviewed(s, t)) ? <MarkRead id={s.id} texts={s.typed.map((t) => t.id)} /> : null}
+      {canWrite && s.state !== "open" && s.typed.some((t) => !textReviewed(s, t)) ? <MarkRead id={s.id} texts={s.typed.map(({ id, text }) => ({ id, text }))} /> : null}
     </Panel>
   );
 }

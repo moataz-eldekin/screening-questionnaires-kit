@@ -5,18 +5,20 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { asAppError, postJson } from "@/lib/client";
 
-export function MarkRead({ id, texts }: { id: string; texts: string[] }) {
+export function MarkRead({ id, texts }: { id: string; texts: Array<{ id: string; text: string }> }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function mark() {
     setBusy(true);
+    setError("");
     try {
       await postJson(`/api/screenings/${id}/read`, { texts });
       router.refresh();
     } catch (err) {
       setError(asAppError(err).message);
       setBusy(false);
+      router.refresh();
     }
   }
   return (

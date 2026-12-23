@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireScreeningAccess } from "@/lib/auth";
-import { errorResponse } from "@/lib/http";
+import { errorResponse, refusal } from "@/lib/http";
 import { PatientError, stop } from "@/lib/patient";
 import { updateScreening } from "@/lib/store";
 
@@ -12,7 +12,7 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/scr
     await updateScreening(access.screening.id, (s) => stop(s, "staff"));
   } catch (err) {
     if (err instanceof PatientError) return errorResponse({ title: "Already closed", message: err.message }, 409);
-    throw err;
+    return refusal(err);
   }
   return NextResponse.json({ ok: true });
 }

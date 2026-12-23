@@ -47,11 +47,13 @@ The patient then sees a calm screen: tell a staff member now, 988, 911. Its butt
 
 **Words the patient deletes may already be saved.** The screen says so under the box. One text box is one entry with one line in the note, in FHIR and in the CSV: the latest words. Every earlier version is kept under it. If any version matched the word list, its urgent flag stays, also when the patient corrects or deletes the words.
 
-**When saving fails, the patient is told** and the words stay on the screen with **Send again**. The app tries again by itself, also when the connection comes back, and when the page closes. Unsaved words are kept in that browser tab, so they survive a reload. They are removed from it once they are saved or the screening is closed. A text that comes after the end keeps its own flag and review and never changes the questionnaire.
+**When saving fails, the patient is told** and the words stay on the screen with **Send again**. The app tries again by itself, also when the connection comes back, and when the page closes. Unsaved words are kept in that browser tab, so they survive a reload. They are removed from it only once they are saved, also when the screening is closed.
+
+**On a shared tablet, open each patient in a new tab, and close it when they are done.** If the next patient's address opens in the same tab anyway, unsaved words of the patient before go to their own screening and never show on the screen again. A text that comes after the end keeps its own flag and review and never changes the questionnaire.
 
 **A flag can only be added.** The word list and M1 can each raise one, and neither can remove one. Changing item 9 back to "Not at all" does not remove it. It stays until a clinician records what they did, and it stays on the page and in print after that. The note cannot be signed while a flag is open, or before the clinician says they read the typed words.
 
-**A signed note cannot hide item 9.** The lines about item 9 (answered, changed, declined, not reached or not asked) and about each urgent flag must stay. Plain code puts them back if they are edited or taken out. Signing is also blocked when a line the clinician wrote names suicide, self-harm, C-SSRS, safety, danger, risk, a flag, dying, killing, item 9 or the last question, whatever it says about it. There are too many ways to write "no" for a program to judge them. That assessment belongs in the action record of the flag, or in the chart. The message says which word was the cause. Some harmless lines are blocked too, on purpose: "SI joint pain", "Husband died in 2019", "Fall risk", "Flagged for lab work", "No thoughts on the new diet". Write those in the chart. The check looks for words, so read the note before you sign.
+**A signed note cannot hide item 9.** The lines about item 9 (answered, changed, declined, not reached or not asked) and about each urgent flag must stay. Plain code puts them back if they are edited or taken out. Signing is also blocked when a line the clinician wrote names suicide, self-harm, C-SSRS, safety, danger, risk, a flag, dying, killing, item 9 or the last question, whatever it says about it. There are too many ways to write "no" for a program to judge them. That assessment belongs in the action record of the flag, or in the chart. The message says which word was the cause. Some harmless lines are blocked too, on purpose: "SI joint pain", "Husband died in 2019", "Fall risk", "Flagged for lab work", "Seen on the 9th, is fine", "No thoughts on the new diet". Write those in the chart. The check looks for words, so read the note before you sign.
 
 <p>
   <img src="docs/screenshots/results-and-note.png" alt="Results, the patient's typed words, and the note to edit and sign" width="620">
@@ -132,23 +134,25 @@ All patients are made up. We ran [`app/scripts/eval.py`](app/scripts/eval.py) ag
 
 **Earlier runs.** The first two runs of the 8 samples gave 5 of 6 suggestions each and missed no flag. After changes, two more runs gave 6 of 6. The last run gave 5 of 6 again: M1 asked a question where the key has an answer. The held-out and hard sessions were written after the code. Their first run also missed 0 of 6. We then changed one part of M1's safety prompt. The three extra flags were "they are killing me this season" about a football team, "Hard to say, it depends", and an aunt's death. Each showed the patient the calm screen for no reason. We left it that way.
 
-**Typed text is the weak spot, so we tested it harder.** An independent reviewer, who did not build the app, wrote 151 comments that staff must hear about and 100 everyday ones. M1 wrote two more lists. Most of the comments are indirect.
+**Typed text is the weak spot, so we tested it harder.** A separate AI reviewer (a fresh Claude session that had not written the code) wrote 151 comments that staff must hear about and 100 everyday ones. No clinician and no outside person has reviewed this app. M1 wrote two more lists. Most of the comments are indirect.
 
 | First run on each list | Must raise | Word list alone | Word list and M1 | Missed | Everyday text raised |
 |---|---|---|---|---|---|
-| The reviewer's list | 151 | 64 | 150 | **1** | 2 of 100 |
+| The AI reviewer's list | 151 | 64 | 150 | **1** | 2 of 100 |
 | M1's list 1 | 157 | 63 | 155 | **2** | 0 of 120 |
 | M1's list 2 | 136 | 80 | 134 | **2** | 2 of 125 |
 
-**On the reviewer's list the word list alone misses more than half.** So when M1 is down, every typed text waits for a person, and somebody has to read it soon.
+**On the AI reviewer's list the word list alone misses more than half.** So when M1 is down, every typed text waits for a person, and somebody has to read it soon.
 
-Even with both checks, a few sentences get no flag. The reviewer's missed one is "i already wrote it in my notes app for them". Staff still see all typed words and must confirm that they read them. We did not change the word list or the prompt to catch it. M1 wrote and checked its own two lists, so expect worse with real patients. The reviewer's live test cost $0.226. All results: [`app/eval/`](app/eval/).
+Even with both checks, a few sentences get no flag. The one missed on the AI reviewer's list is "i already wrote it in my notes app for them". Staff still see all typed words and must confirm that they read them. We did not change the word list or the prompt to catch it. M1 wrote and checked its own two lists, so expect worse with real patients. The live test of the AI reviewer's list cost $0.226. All results: [`app/eval/`](app/eval/).
 
 These numbers show that the app does what we built it to do on text we made. They do not show how it does with real patients.
 
-`npm test` runs offline, with no keys: every total from 0 to 27 and 0 to 21, every form with one answer missing, 312 sentences that must raise a flag (64 of them the reviewer's, the ones the word list already caught), 143 everyday ones that should not, the flag rules and the note checks in both directions, every defect three review passes found, every fixed sentence that says something happened ("M1 read only the first part", "The patient was asked") with and without its stored record, and all 16 sessions with M1 calm, alarmed and down.
+`npm test` runs offline, with no keys: every total from 0 to 27 and 0 to 21, every form with one answer missing, 312 sentences that must raise a flag (64 of them the AI reviewer's, the ones the word list already caught), 143 everyday ones that should not, the flag rules and the note checks in both directions, every defect the AI review found, every fixed sentence that says something happened ("M1 read only the first part", "The patient was asked") with and without its stored record, and all 16 sessions with M1 calm, alarmed and down.
 
-[`app/tests/browser/patient_screen.py`](app/tests/browser/patient_screen.py) tests the patient screen in a real browser, in demo mode: words in the box at Back, a tap, Stop and Continue, changes while a text is being saved or read, late replies in the wrong order, M1 down, a failed send, a failed draft, no connection, a reload, an abandoned box, a closed tab, and staff ending the questions while the patient types. On December 23, 2026 all 25 tests passed 3 times out of 3. How to run it is in [`app/README.md`](app/README.md).
+[`app/tests/browser/patient_screen.py`](app/tests/browser/patient_screen.py) tests the patient screen in a real browser, in demo mode: words in the box at Back, a tap, Stop and Continue, changes while a text is being saved or read, late replies in the wrong order, M1 down, a failed send, a failed draft, no connection, a reload, an abandoned box, a closed tab, staff ending the questions while the patient types, and the next patient in the same tab. On December 23, 2026 all 28 tests passed 3 times out of 3. How to run it is in [`app/README.md`](app/README.md).
+
+[`app/tests/browser/together.py`](app/tests/browser/together.py) sends two requests at the same moment, 20 times each: an action on a flag while the patient types more, deleting, ending, signing, saving and reviewing. The server checks every change again on the newest version, so an action never covers words the clinician did not see. On December 23, 2026 all 11 pairs passed 20 of 20.
 
 ## Cost and time
 

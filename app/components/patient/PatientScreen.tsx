@@ -3,7 +3,7 @@
 import { ArrowLeft, Phone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { asAppError, api, ClientError, postJson } from "@/lib/client";
-import { keepUnsaved, Outbox, readUnsaved, type Entry } from "@/lib/outbox";
+import { asLine, keepUnsaved, openedAnother, Outbox, passOnOthers, patientUrl, readUnsaved, type Entry } from "@/lib/outbox";
 import type { PatientView } from "@/lib/patient";
 
 type Props = { token: string; clinic: string; first: PatientView };
@@ -20,7 +20,7 @@ const DRAFT_MAX_MS = 5_000;
 const emptyBox = (): Box => ({ id: "", item: "", text: "", since: 0 });
 
 export function PatientScreen({ token, clinic, first }: Props) {
-  const url = `/api/p/${encodeURIComponent(token)}`;
+  const url = patientUrl(token);
   const [view, setView] = useState(first);
   const [started, setStarted] = useState(first.state !== "open" || first.review || (first.question?.number ?? 1) > 1);
   const [busy, setBusy] = useState(false);
@@ -45,6 +45,10 @@ export function PatientScreen({ token, clinic, first }: Props) {
   const box = useRef<Box>(emptyBox());
   const timer = useRef<number | undefined>(undefined);
   const outbox = useRef<Outbox<Reply> | null>(null);
+  /** Words of other patient addresses that this tab still holds. They go out without a word on this screen. */
+  const others = useRef<{ flush: () => Promise<boolean>; leave: (room?: number) => number }[]>([]);
+  /** What this tab held before a reload is read. Until then nothing may be written over it. */
+  const recovered = useRef(false);
   /** A reply said the questions are closed. The closed page comes after the words are saved. */
   const closing = useRef(false);
   const asked = useRef("");
@@ -69,16 +73,30 @@ export function PatientScreen({ token, clinic, first }: Props) {
   useEffect(() => {
     const leave = () => {
       put(true);
-      line().leave();
+      let room = line().leave();
+      for (const o of others.current) room = o.leave(room);
     };
-    const flush = () => void line().flush();
+    const flush = () => {
+      void line().flush();
+      for (const o of others.current) void o.flush();
+    };
     const change = () => (document.visibilityState === "hidden" ? leave() : flush());
+    // Back to a page the browser kept as it was. Its words are not for the person who holds the tablet now.
+    const back = (e: PageTransitionEvent) => {
+      if (!e.persisted || !openedAnother(token)) return;
+      put(true);
+      clearBox();
+      setUnsaved("");
+      window.location.reload();
+    };
     const start = window.setTimeout(recover, 0);
+    window.addEventListener("pageshow", back);
     window.addEventListener("pagehide", leave);
     window.addEventListener("online", flush);
     document.addEventListener("visibilitychange", change);
     return () => {
       window.clearTimeout(start);
+      window.removeEventListener("pageshow", back);
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("online", flush);
       document.removeEventListener("visibilitychange", change);
@@ -99,24 +117,27 @@ export function PatientScreen({ token, clinic, first }: Props) {
     outbox.current ??= new Outbox<Reply>(url, { saved, tried: report });
     return outbox.current;
   }
-  /** What the server does not have yet stays in this tab, until it is saved or the questions are closed. */
+  /** What the server does not have yet stays in this tab until it is saved, also when the questions are closed. */
   function persist() {
+    if (!recovered.current) return;
     const b = box.current;
     const inBox = b.text.trim() && b.saved?.text !== b.text ? { box: b.id, item: b.item, text: b.text } : undefined;
-    keepUnsaved(token, shown.current.state === "open" ? { line: [...line().waiting], box: inBox } : undefined);
+    keepUnsaved(token, { line: [...line().waiting], box: inBox });
   }
   function recover() {
+    others.current = passOnOthers(token);
+    recovered.current = true;
     const kept = readUnsaved(token);
-    if (!kept) return;
-    for (const e of kept.line) line().add(e);
+    if (!kept) return persist();
     const b = kept.box;
     if (b && shown.current.state === "open" && !shown.current.calm && shown.current.question?.item === b.item && !box.current.id) {
+      for (const e of kept.line) line().add(e);
       box.current = { ...emptyBox(), id: b.box, item: b.item, text: b.text };
       setText(b.text);
       setTyping(true);
       setStarted(true);
       put(true);
-    } else if (b && !line().waiting.some((e) => e.box === b.box && e.text === b.text)) line().add({ ...b, draft: true, n: line().next() });
+    } else for (const e of asLine(kept)) line().add(e);
     persist();
     void line().flush();
   }
@@ -187,6 +208,7 @@ export function PatientScreen({ token, clinic, first }: Props) {
   }
   function report(ok: boolean) {
     setUnsaved(ok ? "" : line().waiting.map((e) => e.text).join("\n"));
+    persist();
   }
 
   function edit(value: string) {

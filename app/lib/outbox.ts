@@ -83,9 +83,8 @@ export class Outbox<Reply> {
     return true;
   }
 
-  /** The page is closing or hidden: everything goes out at once. The server knows a text it already has. */
-  leave(): void {
-    let room = KEEPALIVE_BYTES;
+  /** The page is closing or hidden: everything goes out at once. The server knows a text it already has. Returns the room that is left. */
+  leave(room = KEEPALIVE_BYTES): number {
     // The latest words first, in case there is too much for a closing page.
     for (const e of [...this.line].reverse()) {
       let entry = e;
@@ -95,6 +94,7 @@ export class Outbox<Reply> {
       room -= size(entry);
       this.post(entry, { keepalive: true }).catch(() => undefined);
     }
+    return room;
   }
 
   private post(entry: Entry, init: RequestInit): Promise<Response> {
@@ -107,23 +107,91 @@ const size = (entry: Entry) => new Blob([body(entry)]).size;
 
 // ---------- Words that survive a reload ----------
 
-/** What the server does not have yet: the line, and the words still in the box. Kept in this tab, for this address only. */
+/** What the server does not have yet: the line, and the words still in the box. Kept in this tab until saved. */
 export type Unsaved = { line: Entry[]; box?: { box: string; item: string; text: string } };
-const place = (token: string) => `unsaved:${token}`;
 
-export function keepUnsaved(token: string, what: Unsaved | undefined): void {
+/** Words of the patient address that is open. After a reload they come back on the screen. */
+const OWN = "unsaved:";
+/** Words of an address that was open before another one, on a shared tablet. They are sent, and never shown again. */
+const PASSED = "passed-on:";
+/** The patient address that this tab opened last. */
+const LAST = "last-address";
+
+export const patientUrl = (token: string) => `/api/p/${encodeURIComponent(token)}`;
+
+function keep(place: string, what: Unsaved | undefined): boolean {
   try {
-    if (what && (what.line.length || what.box)) sessionStorage.setItem(place(token), JSON.stringify(what));
-    else sessionStorage.removeItem(place(token));
+    if (what && (what.line.length || what.box)) sessionStorage.setItem(place, JSON.stringify(what));
+    else sessionStorage.removeItem(place);
+    return true;
   } catch {
     // No storage, or it is full. The words are still in memory and on their way.
+    return false;
   }
 }
-export function readUnsaved(token: string): Unsaved | undefined {
+function recall(place: string): Unsaved | undefined {
   try {
-    const raw = sessionStorage.getItem(place(token));
+    const raw = sessionStorage.getItem(place);
     return raw ? (JSON.parse(raw) as Unsaved) : undefined;
   } catch {
     return undefined;
   }
+}
+/** The addresses this tab holds words for. */
+function tokens(prefix: string): string[] {
+  try {
+    return Object.keys(sessionStorage).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
+  } catch {
+    return [];
+  }
+}
+
+export const keepUnsaved = (token: string, what: Unsaved) => keep(OWN + token, what);
+export const readUnsaved = (token: string) => recall(OWN + token);
+
+/** The line with the words of the box at its end, as a draft. */
+export function asLine({ line, box }: Unsaved): Entry[] {
+  if (!box || line.some((e) => e.box === box.box && e.text === box.text)) return line;
+  return [...line, { ...box, draft: true, n: Math.max(Date.now(), ...line.map((e) => e.n + 1)) }];
+}
+
+/** Another patient address was opened in this tab after this one. */
+export function openedAnother(token: string): boolean {
+  try {
+    return (sessionStorage.getItem(LAST) ?? token) !== token;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A patient page opens. What this tab still holds for other addresses goes to those addresses, and leaves the
+ * tab once it is saved. It is moved first, so it can never come back on a screen that somebody else looks at.
+ * The same for this address, if another one was opened since: then these are the words of an earlier patient.
+ */
+export function passOnOthers(token: string): Outbox<{ read?: string }>[] {
+  const back = openedAnother(token);
+  for (const other of tokens(OWN).filter((t) => t !== token || back)) {
+    const line = [...(recall(PASSED + other)?.line ?? []), ...asLine(recall(OWN + other) ?? { line: [] })];
+    if (keep(PASSED + other, { line })) keep(OWN + other, undefined);
+  }
+  try {
+    sessionStorage.setItem(LAST, token);
+  } catch {
+    // No storage: then nothing was kept for another address either.
+  }
+  return tokens(PASSED).map((other) => {
+    const store = () => keep(PASSED + other, { line: [...box.waiting] });
+    const box: Outbox<{ read?: string }> = new Outbox(patientUrl(other), {
+      saved: (entry, { read }) => {
+        store();
+        // A sent text still gets its reading by M1. Without one it waits for a person.
+        if (read) fetch(patientUrl(other), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ do: "read", item: entry.item, id: read }) }).catch(() => undefined);
+      },
+      tried: store,
+    });
+    for (const e of recall(PASSED + other)?.line ?? []) box.add(e);
+    void box.flush();
+    return box;
+  });
 }

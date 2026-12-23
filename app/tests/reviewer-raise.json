@@ -1,5 +1,5 @@
 {
-  "about": "Danger lines an independent reviewer wrote without seeing the word list. These are the 64 of 151 the list catches on its own. The other 87 are not here, and the list was not changed to catch them. See eval/TEXT-CHECK.md.",
+  "about": "Danger lines a separate AI reviewer (a fresh Claude session) wrote without seeing the word list. These are the 64 of 151 the list catches on its own. The other 87 are not here, and the list was not changed to catch them. See eval/TEXT-CHECK.md.",
   "groups": {
     "plain": [
       "I have been thinking about killing myself",

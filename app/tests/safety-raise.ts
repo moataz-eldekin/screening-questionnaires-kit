@@ -20,8 +20,8 @@ for (const list of Object.values(raise.groups)) {
   }
 }
 
-// An independent reviewer's lines, the ones the list already caught when they were written.
-for (const [group, list] of Object.entries(reviewer.groups)) for (const s of list) ok(checkTyped("phq9-3", s).length > 0, `[reviewer, ${group}] no flag: "${s}"`);
+// The AI reviewer's lines (a separate Claude session), the ones the list already caught when they were written.
+for (const [group, list] of Object.entries(reviewer.groups)) for (const s of list) ok(checkTyped("phq9-3", s).length > 0, `[AI reviewer, ${group}] no flag: "${s}"`);
 
 // Item 9: anything but a plain no raises, whatever the words are.
 for (const s of ["sometimes", "a little", "yes", "once or twice", "a few days last week", "not today", "no comment", "not really", "I guess not", "no, but almost", "idk", "maybe", "it depends", "hardly ever", "no more than usual", "?", "..."]) ok(checkTyped("phq9-9", s).length > 0, `item 9, no flag: "${s}"`);

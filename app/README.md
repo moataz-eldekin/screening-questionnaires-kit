@@ -16,7 +16,7 @@ Log in as `dr.rivera@example.com` / `change-me`. The admin is `admin@example.com
 npm test
 ```
 
-Offline, no keys, no cost. `tests/review.ts` holds the defects an independent review found. `tests/claims.ts` lists every fixed sentence that says something happened, with its stored record.
+Offline, no keys, no cost. `tests/review.ts` holds the defects the AI review found. `tests/claims.ts` lists every fixed sentence that says something happened, with its stored record.
 
 The patient screen in a real browser, with slow, late and failed replies. No keys, no cost, about 5 minutes:
 
@@ -24,6 +24,7 @@ The patient screen in a real browser, with slow, late and failed replies. No key
 pip install playwright && playwright install chromium
 SULLY_API_KEY= SULLY_ACCOUNT_ID= npm run dev -- -p 3262   # demo mode, in another terminal
 npm run test:browser                                      # each test 3 times
+npm run test:together                                     # two requests at the same moment, each pair 20 times
 ```
 
 The live eval:

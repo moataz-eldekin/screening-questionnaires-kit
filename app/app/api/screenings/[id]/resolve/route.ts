@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireScreeningAccess } from "@/lib/auth";
 import { flagsOf } from "@/lib/flags";
-import { errorResponse, readJsonBody } from "@/lib/http";
+import { readJsonBody, refusal } from "@/lib/http";
+import { Refused } from "@/lib/refused";
 import { updateScreening } from "@/lib/store";
 import type { ResolutionAction } from "@/lib/types";
 
@@ -19,16 +20,20 @@ export async function POST(request: Request, { params }: RouteContext<"/api/scre
   if (access instanceof NextResponse) return access;
   const body = await readJsonBody(request);
   const note = String(body?.note ?? "").trim();
-  const flag = flagsOf(access.screening).find((f) => f.id === body?.flag);
-  if (!flag) return errorResponse({ title: "Not found", message: "That flag does not exist." }, 404);
-  if (flag.resolution) return errorResponse({ title: "Already recorded", message: "An action is already recorded for this flag." }, 409);
-  // The patient may still be typing. An action counts only for the words the clinician saw.
-  if (flag.quote !== undefined && body?.quote !== flag.quote) return errorResponse({ title: "New words", message: "The words of this flag are not the ones on your page any more. Read them, then record what you did." }, 409);
   const action = body?.action as ResolutionAction;
-  if (!ALLOWED[flag.kind].includes(action)) return errorResponse({ title: "Action", message: "Pick what you did." });
-  if (note.length < 5 || note.length > 2_000) return errorResponse({ title: "Note", message: "Write one line about what you did (at least 5 characters)." });
-  await updateScreening(access.screening.id, (s) => {
-    s.resolutions[flag.id] ??= { action, note, by: `${access.user.name}, ${s.provider.credentials}`, at: new Date().toISOString() };
-  });
+  try {
+    // Every check runs under the lock. The patient may still be typing, and an action counts only for the words the clinician saw.
+    await updateScreening(access.screening.id, (s) => {
+      const flag = flagsOf(s).find((f) => f.id === body?.flag);
+      if (!flag) throw new Refused({ title: "Not found", message: "That flag does not exist." }, 404);
+      if (flag.resolution) throw new Refused({ title: "Already recorded", message: "An action is already recorded for this flag." });
+      if (flag.quote !== undefined && body?.quote !== flag.quote) throw new Refused({ title: "New words", message: "The words of this flag are not the ones on your page any more. Read them, then record what you did." });
+      if (!ALLOWED[flag.kind].includes(action)) throw new Refused({ title: "Action", message: "Pick what you did." }, 400);
+      if (note.length < 5 || note.length > 2_000) throw new Refused({ title: "Note", message: "Write one line about what you did (at least 5 characters)." }, 400);
+      s.resolutions[flag.id] = { action, note, by: `${access.user.name}, ${s.provider.credentials}`, at: new Date().toISOString() };
+    });
+  } catch (err) {
+    return refusal(err);
+  }
   return NextResponse.json({ ok: true });
 }

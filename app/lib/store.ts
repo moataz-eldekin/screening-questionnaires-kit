@@ -10,6 +10,7 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { DATA_DIR } from "./config";
 import { hashPassword } from "./password";
 import { closeExpired } from "./patient";
+import { Refused } from "./refused";
 import type { Provider, ProviderProfile, Screening, StoredAccount, User } from "./types";
 
 const SCREENINGS_DIR = path.join(DATA_DIR, "screenings");
@@ -197,11 +198,17 @@ export async function saveScreening(s: Screening): Promise<void> {
   await withLock(() => writeJson(fileOf(s.id), s));
 }
 
-/** Read-modify-write under the lock. Returns the updated screening. */
+const gone = () => new Refused({ title: "Not found", message: "That screening does not exist." }, 404);
+
+/**
+ * Read-modify-write under the lock. Returns the updated screening. An error thrown by `change` saves nothing.
+ * `change` gets the newest version, so every check belongs in it. It must be safe to run twice: a store on a
+ * shared database runs it again when another server was faster.
+ */
 export async function updateScreening(id: string, change: (s: Screening) => Screening | void): Promise<Screening> {
   return withLock(async () => {
     const saved = await readJson<Screening>(fileOf(id));
-    if (!saved) throw new Error("Screening not found");
+    if (!saved) throw gone();
     const s = closeExpired(saved);
     const next = change(s) ?? s;
     next.updatedAt = new Date().toISOString();
@@ -210,6 +217,12 @@ export async function updateScreening(id: string, change: (s: Screening) => Scre
   });
 }
 
-export async function deleteScreening(id: string): Promise<void> {
-  await withLock(() => fs.rm(fileOf(id), { force: true }));
+/** `check` gets the newest version under the lock, and throws when the screening has to stay. */
+export async function deleteScreening(id: string, check: (s: Screening) => void): Promise<void> {
+  await withLock(async () => {
+    const saved = await readJson<Screening>(fileOf(id));
+    if (!saved) throw gone();
+    check(closeExpired(saved));
+    await fs.rm(fileOf(id), { force: true });
+  });
 }

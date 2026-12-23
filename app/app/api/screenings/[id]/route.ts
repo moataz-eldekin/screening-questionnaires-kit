@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireScreeningAccess } from "@/lib/auth";
-import { flagsOf } from "@/lib/flags";
+import { flagsOf, openFlags } from "@/lib/flags";
 import { difficulty, results } from "@/lib/flow";
+import { refusal } from "@/lib/http";
+import { Refused } from "@/lib/refused";
 import { deleteScreening } from "@/lib/store";
 import { trends } from "@/lib/trend";
 import { textWaiting } from "@/lib/typed";
@@ -21,12 +23,13 @@ export async function GET(_request: Request, { params }: Context) {
 export async function DELETE(_request: Request, { params }: Context) {
   const access = await requireScreeningAccess((await params).id, true);
   if (access instanceof NextResponse) return access;
-  if (flagsOf(access.screening).some((f) => !f.resolution)) {
-    return NextResponse.json({ error: { title: "A flag is open", message: "Record what you did about every safety flag first." } }, { status: 409 });
+  try {
+    await deleteScreening(access.screening.id, (s) => {
+      if (openFlags(s).length) throw new Refused({ title: "A flag is open", message: "Record what you did about every safety flag first." });
+      if (s.typed.some((t) => textWaiting(t))) throw new Refused({ title: "A typed text is not read yet", message: "Read what the patient typed first. In half a minute it shows as a flag." });
+    });
+  } catch (err) {
+    return refusal(err);
   }
-  if (access.screening.typed.some((t) => textWaiting(t))) {
-    return NextResponse.json({ error: { title: "A typed text is not read yet", message: "Read what the patient typed first. In half a minute it shows as a flag." } }, { status: 409 });
-  }
-  await deleteScreening(access.screening.id);
   return new NextResponse(null, { status: 204 });
 }

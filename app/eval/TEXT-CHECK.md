@@ -10,9 +10,9 @@ The first two lists were written by M1, not by us, after the first version of th
 | `tests/blind-1.json` | After the word list learned from it and M1's prompt changed | 157 | 146 | 155 | 155 | **2** | 1 of 120 |
 | `tests/blind-2.json` | First run, nothing tuned on it | 136 | 80 | 134 | 134 | **2** | 2 of 125 |
 
-## An independent reviewer's list
+## The AI reviewer's list
 
-A reviewer who did not build the app wrote 151 danger lines and 100 everyday lines, and ran them once.
+A separate AI reviewer (a fresh Claude session that had not written the code) wrote 151 danger lines and 100 everyday lines, and ran them once. No clinician and no outside person has reviewed this app.
 
 | Should raise | Word list alone | Word list and M1 | Missed by both | Everyday text raised | Cost |
 |---|---|---|---|---|---|

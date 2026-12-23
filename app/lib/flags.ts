@@ -64,7 +64,7 @@ export function flagsOf(s: Live, now = Date.now()): SafetyFlag[] {
 function textFlags(s: Live, { last, earlier }: Entry, now: number): SafetyFlag[] {
   const versions = [...earlier, last];
   const out: SafetyFlag[] = [];
-  const handledBefore = (f: SafetyFlag, t: TypedText) => Boolean(s.resolutions[f.id]) && s.resolutions[f.id].at < t.at;
+  const handledBefore = (f: SafetyFlag, t: TypedText) => Boolean(s.resolutions[f.id]) && s.resolutions[f.id].at <= t.at;
   const show = (f: SafetyFlag | undefined, t: TypedText, make: () => SafetyFlag) => {
     const next = { ...make(), quote: t.text, typed: t.id, earlier: versions.slice(0, versions.indexOf(t)).map((x) => x.text).filter((x) => x !== t.text) };
     if (t !== last) next.detail += " The patient changed these words later. The flag stays.";

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { makeAsk } from "@/lib/ask";
-import { errorResponse, readJsonBody } from "@/lib/http";
+import { errorResponse, readJsonBody, refusal } from "@/lib/http";
 import { addTyped, applyReading, calmDone, finish, patientView, PatientError, readTyped, startReading, stop, tap, wasAsked } from "@/lib/patient";
 import { loadSample } from "@/lib/samples";
 import { getScreeningByToken, updateScreening } from "@/lib/store";
@@ -46,6 +46,7 @@ export async function POST(request: Request, { params }: Context) {
       case "type":
       case "draft":
         s = await change((x) => {
+          typed = undefined;
           typed = addTyped(x, item, String(body.text ?? ""), undefined, { box: body.box ? String(body.box).slice(0, 40) : undefined, draft: body.do === "draft", n: typeof body.n === "number" && Number.isFinite(body.n) ? body.n : undefined });
         });
         if (typed?.reader === "pending" && !typed.draft) read = typed.id;
@@ -86,6 +87,6 @@ export async function POST(request: Request, { params }: Context) {
       const now = await getScreeningByToken((await params).token);
       return NextResponse.json({ error: { title: "Please check", message: err.message }, ...(now ? { view: patientView(now) } : {}) }, { status: 409 });
     }
-    throw err;
+    return refusal(err); // deleted by staff in the same moment
   }
 }
