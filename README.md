@@ -121,7 +121,7 @@ Open http://localhost:3000, log in as `dr.rivera@example.com` / `change-me`, cli
 
 ## How well it works
 
-All patients are made up. We ran [`app/scripts/eval.py`](app/scripts/eval.py) against the live API on December 23, 2026. A second M1 call (the judge) compares each note line with the facts. This is the last run, of the code as it is here:
+All patients are made up. We ran [`app/scripts/eval.py`](app/scripts/eval.py) against the live API on December 23, 2026. A second M1 call (the judge) compares each note line with the facts. This is the last live run. After it we changed how typed drafts are saved, how flags are grouped and some fixed wording. The word list and M1's prompts for typed text have not changed since:
 
 | | 8 samples | 4 held-out and 4 hard |
 |---|---|---|
